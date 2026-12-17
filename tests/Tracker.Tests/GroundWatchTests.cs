@@ -23,14 +23,14 @@ public class GroundWatchTests
     public void A_clicked_item_is_left_to_the_ledger()
     {
         Look(true, (100, Chaos));
-        _watch.Clicked(100);
+        _watch.Clicked(100, Chaos);
         Assert.Empty(Look());
     }
 
     [Fact]
     public void A_click_does_not_outlive_its_item()
     {
-        _watch.Clicked(100);
+        _watch.Clicked(100, Chaos);
         Look(true, (101, Card));
         Look(true, (100, Chaos), (101, Card));
         Assert.Equal([(Chaos, 5)], Look(true, (101, Card)));
@@ -65,6 +65,49 @@ public class GroundWatchTests
         Assert.Empty(Look(true));
         Assert.Empty(Look(true, (102, Chaos)));
         Assert.Equal([(Chaos, 5)], Look(true));
+    }
+
+    [Fact]
+    public void Taken_the_moment_it_dropped_still_counts()
+    {
+        Look(true, (101, Card));
+        _watch.Dropped(Chaos);
+        Assert.Equal([(Chaos, 5)], Look(true, (101, Card)));
+        Assert.Empty(Look(true, (101, Card)));
+    }
+
+    [Fact]
+    public void A_drop_still_lying_is_watched_from_then_on()
+    {
+        Look(true);
+        _watch.Dropped(Chaos);
+        Assert.Empty(Look(true, (100, Chaos)));
+        Assert.Equal([(Chaos, 5)], Look(true));
+    }
+
+    [Fact]
+    public void A_drop_clicked_before_the_look_is_left_to_the_ledger()
+    {
+        Look(true);
+        _watch.Dropped(Chaos);
+        _watch.Clicked(100, Chaos);
+        Assert.Empty(Look(true));
+    }
+
+    [Fact]
+    public void A_drop_counts_before_the_first_look_too()
+    {
+        _watch.Dropped(Chaos);
+        Assert.Equal([(Chaos, 5)], Look(true));
+    }
+
+    [Fact]
+    public void A_drop_with_others_in_the_area_does_not_count()
+    {
+        Look(true);
+        _watch.Dropped(Chaos);
+        Assert.Empty(Look(false));
+        Assert.Empty(Look(true));
     }
 
     [Fact]

@@ -23,10 +23,10 @@ Items you pick up from the ground, with the amount you really got: an item that 
 that fitted in part counts that part.
 
 Items another mod picks up for you (Currency Aura, a loot pet, an auto-stash) count too. LocalExile has no hook for that,
-so the mod looks at the ground four times a second: an item that left it without your click was taken for you. This only
-works while you are alone in the area; in a party it may have been another player's, so it is not counted. An item taken
-within a quarter of a second of dropping, before the mod saw it, is missed. An exact answer needs a hook for a finished
-pickup in LocalExile (`Requires LocalExile Update`).
+so the mod notes each item as it drops and looks at the ground four times a second: an item that left it without your
+click was taken for you, even one taken the moment it fell. This only works while you are alone in the area; in a party it
+may have been another player's, so it is not counted. A mod that takes items before they ever reach the ground is not
+seen. An exact answer needs a hook for a finished pickup in LocalExile (`Requires LocalExile Update`).
 
 Not counted:
 
