@@ -32,7 +32,7 @@ function draw(): void {
   if (!page) return;
   morph(root, overlayHtml(page.view, Date.now(), (performance.now() - received) / 1000, page));
   const panel = root.querySelector<HTMLElement>(".panel");
-  const taken = panel ? panel.offsetTop + panel.offsetHeight : 82;
+  const taken = panel ? panel.offsetTop + panel.offsetHeight : 88;
   const next = Math.max(LEAST, taken + FEED);
   root.style.setProperty("--below", `${taken + 8}px`);
   if (next !== height) {

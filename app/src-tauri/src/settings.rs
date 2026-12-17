@@ -55,13 +55,15 @@ pub struct OverlayParts {
     pub progress: bool,
     pub loot: bool,
     pub drops: bool,
+    /// Gold and killed monsters, under the band in both modes.
+    pub tally: bool,
     /// Pickups that fall in under the band.
     pub feed: bool,
 }
 
 impl Default for OverlayParts {
     fn default() -> Self {
-        Self { session: true, progress: true, loot: true, drops: true, feed: true }
+        Self { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }
     }
 }
 
@@ -90,6 +92,10 @@ pub struct Settings {
     pub overlay_mode: OverlayMode,
     pub overlay_opacity: f32,
     pub overlay_parts: OverlayParts,
+    /// The window that counts monsters by rarity.
+    pub kills: bool,
+    /// Where its middle is. `None`: at the left edge.
+    pub kills_pos: Option<(f32, f32)>,
     /// Announce valuable pickups only.
     pub overlay_valuable_only: bool,
     /// From this many Chaos Orbs a pickup counts as valuable.
@@ -114,6 +120,8 @@ impl Default for Settings {
             overlay_mode: OverlayMode::Compact,
             overlay_opacity: 1.0,
             overlay_parts: OverlayParts::default(),
+            kills: true,
+            kills_pos: None,
             overlay_valuable_only: false,
             valuable_from: 20.0,
             currency: Currency::Auto,
@@ -152,7 +160,9 @@ impl Settings {
         let opacity = self.overlay_opacity;
         self.overlay_opacity = if opacity.is_finite() { opacity.clamp(0.4, 1.0) } else { 1.0 };
         self.valuable_from = if self.valuable_from.is_finite() { self.valuable_from.clamp(1.0, 1e6) } else { 20.0 };
-        self.overlay_pos = self.overlay_pos.filter(|(x, y)| (0.0..=1.0).contains(x) && (0.0..=1.0).contains(y));
+        for pos in [&mut self.overlay_pos, &mut self.kills_pos] {
+            *pos = pos.filter(|(x, y)| (0.0..=1.0).contains(x) && (0.0..=1.0).contains(y));
+        }
     }
 }
 
@@ -235,6 +245,8 @@ mod tests {
             overlay_mode: OverlayMode::Expanded,
             overlay_opacity: 0.7,
             overlay_parts: OverlayParts { loot: false, ..OverlayParts::default() },
+            kills: false,
+            kills_pos: Some((0.1, 0.6)),
             overlay_valuable_only: true,
             valuable_from: 75.0,
             currency: Currency::Chaos,
@@ -279,6 +291,7 @@ mod tests {
         assert_eq!((s.overlay_scale, s.overlay_pos, s.maximized), (1.2, Some((0.3, 0.7)), true));
         assert_eq!(s.window, Some(Rect { x: 1, y: 2, w: 1300, h: 1010 }));
         assert_eq!((s.overlay_mode, s.overlay_opacity, s.auto_start), (OverlayMode::Compact, 1.0, true));
+        assert_eq!((s.kills, s.kills_pos, s.overlay_parts.tally), (true, None, true));
     }
 
     #[test]

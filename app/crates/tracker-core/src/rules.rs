@@ -1,6 +1,6 @@
 //! Which map a line belongs to, and which session a map belongs to. No clock, files or database here.
 
-use crate::events::{Craft, Event, EventKind, Open, Opened, Pickup, PriceTable};
+use crate::events::{Craft, Event, EventKind, Open, Opened, Pickup, PriceTable, Tally};
 use serde::{Deserialize, Serialize};
 
 /// After a longer break than this, the next map asks whether the old session goes on.
@@ -73,6 +73,10 @@ pub enum Change {
         run: RunId,
         t: i64,
         pickup: Pickup,
+    },
+    Tallied {
+        run: RunId,
+        tally: Tally,
     },
     /// What the map of this run is like and what it cost. Comes right after the run started.
     Opened {
@@ -213,7 +217,7 @@ impl Rules {
             && match e.kind {
                 EventKind::Enter { .. } => self.session.is_some() || (new_here && !self.manual),
                 EventKind::Pickup(_) => self.session.is_some() || !self.manual,
-                EventKind::Completed | EventKind::Alive => self.session.is_some(),
+                EventKind::Completed | EventKind::Alive | EventKind::Tally(_) => self.session.is_some(),
                 _ => false,
             };
         if tracked && self.visit.is_none() {
@@ -223,6 +227,7 @@ impl Rules {
             match &e.kind {
                 EventKind::Pickup(p) => out.push(Change::Looted { run, t: e.t, pickup: p.clone() }),
                 EventKind::Completed => out.push(Change::RunCompleted { run }),
+                EventKind::Tally(tally) => out.push(Change::Tallied { run, tally: *tally }),
                 _ => {}
             }
             if let Some(s) = &mut self.session {

@@ -32,7 +32,7 @@ export function economyPage(app: App): Page {
     html() {
       if (!loot) return "";
       const source = prices
-        ? `${esc(prices.league)} Currency Exchange prices from Live Economy, ${when(prices.hour).replace("Today,", "today at").replace("Yesterday,", "yesterday at")}.`
+        ? `${esc(prices.league)} Currency Exchange prices from Live Economy, ${when(prices.hour).replace("Today,", "today at").replace("Yesterday,", "yesterday at")}${prices.offers ? "; uniques and maps from poe.ninja" : ""}.`
         : "No prices: turn on the Live Economy mod to see values.";
       if (!loot.maps) return head("Economy", source) + empty("Nothing to add up yet", "The value of your loot is worked out here once you have picked something up.");
       const { divine } = loot;
@@ -105,8 +105,8 @@ export function sure(l: LootView): string {
   const sum = l.market + l.older;
   const line = (cls: string, label: string, text: string, hint: string) => `<li class="${cls}"${tip(hint)}><i></i><span>${label}</span><b>${text}</b></li>`;
   return `<div class="sure">${sum ? `<div class="whole" aria-hidden="true"><i class="market" style="flex:${(l.market / sum).toFixed(4)}"></i>${l.older ? `<i class="older" style="flex:${(l.older / sum).toFixed(4)}"></i>` : ""}</div>` : ""}<ul>
-    ${line("market", "Exchange price of that time", money(l.market, l.divine), "The Currency Exchange had a price from within three hours of when you picked these up")}
-    ${line("older", "Estimated from another time", money(l.older, l.divine), "No price from that time is known for sure, so this is the nearest known one")}
+    ${line("market", "Price of that time", money(l.market, l.divine), "The Currency Exchange or poe.ninja had a price from within three hours of when you picked these up")}
+    ${line("older", "Estimated", money(l.older, l.divine), "Priced from another time or league, or from offers that differ a lot")}
     ${line("unpriced", "Traded, but no price known", plural(l.unpriced, "item"), "The exchange lists these but had no price. They add nothing to the total")}
-    ${line("untraded", "Not traded on the exchange", plural(l.untraded, "item"), "Uniques, rares, gems and the like have no price source. They add nothing to the total")}</ul></div>`;
+    ${line("untraded", "No market price", plural(l.untraded, "item"), "Rares, gems and the like have no price source, nor has a unique whose name is not known. They add nothing to the total")}</ul></div>`;
 }

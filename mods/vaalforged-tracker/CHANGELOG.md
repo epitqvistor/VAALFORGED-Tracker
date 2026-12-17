@@ -5,6 +5,16 @@ All notable changes to this mod. Versions follow `<major>.<minor>.<patch>` and m
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+### Added
+- Counts the monsters you and your minions kill by rarity, and the gold that comes in, once a second while there is something new.
+
+## [0.4.0] - 2026-12-17
+
+### Changed
+- Writes down which unique it is also before it is identified, and whether it is Foulborn, so that the program can price it.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

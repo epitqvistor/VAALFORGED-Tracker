@@ -144,6 +144,7 @@ pub fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) 
             window: old.window,
             maximized: old.maximized,
             overlay_pos: old.overlay_pos,
+            kills_pos: old.kills_pos,
             ..settings
         };
         desk.settings.tidy();
@@ -161,11 +162,11 @@ pub fn move_overlay(app: AppHandle) -> Answer<()> {
     overlay::start_moving(&app).map_err(|e| e.to_string())
 }
 
-/// Back to the top centre of the game.
+/// Both windows over the game go back to where they were at first.
 #[tauri::command(async)]
 pub fn reset_overlay(app: AppHandle, shared: State<Shared>) {
     let mut desk = shared.desk();
-    desk.settings.overlay_pos = None;
+    (desk.settings.overlay_pos, desk.settings.kills_pos) = (None, None);
     desk.save_settings();
     drop(desk);
     crate::publish(&app);
@@ -199,11 +200,11 @@ pub fn overlay_ready(app: AppHandle) {
 /// From the overlay: the player is done dragging it.
 #[tauri::command(async)]
 pub fn finish_moving(app: AppHandle, shared: State<Shared>) -> Answer<()> {
-    if let Some(pos) = overlay::finish_moving(&app).map_err(|e| e.to_string())? {
-        let mut desk = shared.desk();
-        desk.settings.overlay_pos = Some(pos);
-        desk.save_settings();
-    }
+    let [band, kills] = overlay::finish_moving(&app).map_err(|e| e.to_string())?;
+    let mut desk = shared.desk();
+    desk.settings.overlay_pos = band.or(desk.settings.overlay_pos);
+    desk.settings.kills_pos = kills.or(desk.settings.kills_pos);
+    desk.save_settings();
     Ok(())
 }
 
@@ -218,9 +219,7 @@ pub fn pick_folder(app: AppHandle, window: WebviewWindow) -> Answer<Option<Folde
     let check = app.state::<Shared>().desk().choose_folder(&folder);
     if check == FolderCheck::Ok {
         app.state::<Shared>().open_art();
-        if let Some(window) = app.get_webview_window("overlay") {
-            let _ = window.reload();
-        }
+        overlay::reload(&app);
         crate::reshape(&app);
         crate::publish(&app);
     }

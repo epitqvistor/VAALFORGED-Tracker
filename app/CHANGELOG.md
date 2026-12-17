@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.1
+
+- The overlay never cuts the name of a drop: the valuable drops have a line each.
+- The text of the panel and of the kill counter stays off their fading edges.
+- Time and value sit inside the rails of the band.
+
+## 0.5.0
+
+- Gold and killed monsters of the map, in a line under the overlay.
+- Kill counter: a small window of its own with normal, magic, rare and boss monsters, for the map and the session.
+- The Session page tells monsters and gold of each map and of all.
+- Needs version 0.5.0 of the mod.
+
+## 0.4.0
+
+- Uniques have a price, also before they are identified, and so do maps, gems, old divination cards, scarabs and other things the
+  Currency Exchange has no price for. These prices come from poe.ninja, which the program asks every three hours.
+- What is no longer traded, such as Obscured Delirium Orbs, has its last known price as an estimate.
+- Loot and costs without a price get an estimate as soon as there is one, in saved sessions too.
+- The map itself now counts towards its cost.
+- Names of unidentified uniques need version 0.4.0 of the mod.
+
 ## 0.3.1
 
 - Fixed: a Windows title bar and frame no longer appear around the overlay while you move it, or stay there afterwards.

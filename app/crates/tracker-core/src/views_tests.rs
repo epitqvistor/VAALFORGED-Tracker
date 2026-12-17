@@ -513,3 +513,24 @@ fn views_match_the_fixtures() {
     std::fs::write(dir.path().join("stash-1234abcd.json"), include_str!("../../../../fixtures/stash.json")).unwrap();
     check("stash", serde_json::to_value(crate::stash::stashes(dir.path(), e.data(), &rates(), now)).unwrap());
 }
+
+#[test]
+fn kills_and_gold_of_the_map_and_of_the_session() {
+    let count = |kills, gold| Some(Tally { kills, gold });
+    let (s, o) = look(700, |p| {
+        p.enter(0, "MapWorldsDunes", 1);
+        p.leave(100);
+        p.enter(101, "Hideout1", 1);
+        p.enter(200, "MapWorldsStrand", 2);
+        p.line(210, "tally", ",\"kills\":[40,9,2,0],\"gold\":500");
+        p.line(211, "tally", ",\"kills\":[1,0,0,1],\"gold\":0");
+        p.leave(300);
+        p.enter(301, "Hideout1", 1);
+        p.enter(690, "MapWorldsDunes", 3);
+        p.line(691, "tally", ",\"kills\":[0,0,0,0],\"gold\":0");
+    });
+    assert_eq!(s.maps.iter().map(|m| m.tally).collect::<Vec<_>>(), [None, count([41, 9, 2, 1], 500), count([0; 4], 0)]);
+    assert_eq!((o.tally, o.session.tally), (count([0; 4], 0), count([41, 9, 2, 1], 500)));
+    let (_, quiet) = look(10, |p| p.enter(0, "MapWorldsDunes", 1));
+    assert_eq!((quiet.tally, quiet.session.tally), (None, None), "an older mod does not count");
+}

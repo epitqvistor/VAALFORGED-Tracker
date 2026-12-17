@@ -4,6 +4,7 @@
 pub mod engine;
 pub mod events;
 pub mod gamedata;
+pub mod market;
 pub mod prices;
 pub mod reader;
 pub mod rules;

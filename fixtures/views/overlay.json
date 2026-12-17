@@ -56,7 +56,8 @@
     "cost": 27.0,
     "items": 9,
     "perHour": null,
-    "seconds": 584
+    "seconds": 584,
+    "tally": null
   },
   "split": [
     {
@@ -64,6 +65,7 @@
       "chaos": 387.25999999999993
     }
   ],
+  "tally": null,
   "ticking": false,
   "valuable": [
     {

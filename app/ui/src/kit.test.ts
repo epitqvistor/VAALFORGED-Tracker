@@ -40,7 +40,7 @@ test("what has no price is never written as a number", () => {
   expect(value(5, null, "market")).toMatch(/>5\.0 c</);
   expect(value(5, null, "older")).toContain("≈");
   expect(value(null, 368, "unpriced")).toContain("No price");
-  expect(value(null, 368, "untraded")).toContain("Not traded");
+  expect(value(null, 368, "untraded")).toContain("No price");
   expect(value(null, 368, "untraded")).not.toMatch(/>[\d.]+ c</);
 });
 

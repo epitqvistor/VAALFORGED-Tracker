@@ -34,9 +34,11 @@ export function changed(s: Settings, id: string, value: string, checked: boolean
     case "overlay":
     case "autoStart":
     case "overlayValuableOnly":
+    case "kills":
       return { [id]: checked };
     case "feed":
-      return { overlayParts: { ...s.overlayParts, feed: checked } };
+    case "tally":
+      return { overlayParts: { ...s.overlayParts, [id]: checked } };
     case "size":
       return { overlayScale: Number(value) / 100 };
     case "opacity":
@@ -72,15 +74,17 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
           ${range("size", "Size", Math.round(s.overlayScale * 100), [80, 150, 5])}
           ${range("opacity", "Opacity", Math.round(s.overlayOpacity * 100), [40, 100, 5])}
           <div class="group"${expanded ? "" : " hidden"}><p class="soft">In the expanded panel</p>${PARTS.map(([id, label]) => toggle(`part-${id}`, label, s.overlayParts[id])).join("")}</div>
+          ${switched("tally", "Gold and kills", s.overlayParts.tally, "A line under the overlay, in both modes")}
+          ${switched("kills", "Kill counter", s.kills, "A small window of its own: normal, magic, rare and boss monsters")}
           ${switched("feed", "Tell each pickup", s.overlayParts.feed, "Items slide in under the overlay for 8 seconds")}
           ${switched("overlayValuableOnly", "Only valuable pickups", s.overlayValuableOnly)}
-          ${line("Place", `<span class="row">${button("move-overlay", "Move it")}${button("reset-overlay", "Back to the top", "quiet")}</span>`)}`)}
+          ${line("Place", `<span class="row">${button("move-overlay", "Move it")}${button("reset-overlay", "Back to the start", "quiet")}</span>`, "Of the overlay and the kill counter")}`)}
         ${part("Tracking", `${switched("autoStart", "Start a session by itself", s.autoStart, "When you enter a map and none is running")}
-          <p class="soft wrap"><b>Counted:</b> items you pick up from the ground in maps.</p>
-          <p class="soft wrap"><b>Not counted:</b> gold, quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and items picked up by pets.</p>`)}
+          <p class="soft wrap"><b>Counted:</b> items you pick up from the ground in maps, the gold that comes in, and the monsters you and your minions kill. Every unique monster counts as a boss.</p>
+          <p class="soft wrap"><b>Not counted:</b> quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and items picked up by pets.</p>`)}
         ${part("Pricing", `${line("Write values in", tabs("currency", s.currency, [["auto", "Both"], ["chaos", "Chaos"], ["divine", "Divine"]], "Currency"), s.currency === "auto" ? "Divine Orbs from one of them up, Chaos Orbs below" : "")}
           <label class="line"><div><span>Valuable from</span><small>Lit in tables, shown among the valuable drops</small></div><span class="size"><input type="number" min="1" max="1000000" step="5" data-in="valuableFrom" value="${s.valuableFrom}"><output>chaos</output></span></label>
-          <p class="soft wrap">Prices come from the Currency Exchange through the Live Economy mod. Uniques, rares and gems are not traded there, so they are listed without a price.</p>`)}
+          <p class="soft wrap">Prices come from the Currency Exchange through the Live Economy mod. What it does not trade, such as uniques, maps and gems, is priced by poe.ninja. Rares have no price.</p>`)}
         ${part("Data storage", `${usable && storage ? `${line("Saved", `<span class="soft">${bytes(storage.size)}</span>`, `${plural(storage.sessions, "session")}, ${plural(storage.maps, "map")}, ${count(storage.pickups)} pickups`)}
           ${line("Where", "", `<span class="path" title="${esc(storage.dir)}">${esc(storage.dir)}</span>`)}
           ${line("All loot as a table", button("export", "Export CSV"), exported ? `Saved as ${esc(exported)}` : "Opens in Excel and other spreadsheets")}` : `<p class="nothing">Nothing is saved yet.</p>`}`)}

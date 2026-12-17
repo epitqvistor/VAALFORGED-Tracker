@@ -153,6 +153,12 @@ impl GameData {
     pub fn word(&self, hash: u32) -> Option<&str> {
         self.words.get(&hash).map(String::as_str)
     }
+
+    /// What players call a unique with this word.
+    pub fn item_name(&self, word: Option<u32>, foulborn: bool) -> Option<String> {
+        let name = self.word(word?)?;
+        Some(if foulborn { format!("Foulborn {name}") } else { name.into() })
+    }
 }
 
 impl Areas for GameData {

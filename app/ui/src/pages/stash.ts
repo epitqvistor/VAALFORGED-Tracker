@@ -87,8 +87,8 @@ export function stashPage(app: App): Page {
           { label: "Whole stash", value: `<span class="worth">${money(worthOf(whole), s.divine)}</span>` },
           { label: "Tabs", value: count(s.tabs.length), note: ` ${count(s.tabs.filter((t) => t.rows.length).length)} in use` },
           { label: "Items", value: count(whole.reduce((n, r) => n + r.count, 0)), note: ` ${plural(whole.length, "kind")}` },
-          { label: "Estimated", value: money(estimated, s.divine), tip: "Part of the total: the exchange had no price this hour, so the nearest known one counts" },
-          { label: "Without a price", value: plural(unpriced, "kind"), tip: "Not in the total: the exchange does not trade them or has no price" },
+          { label: "Estimated", value: money(estimated, s.divine), tip: "Part of the total: a price of another time, or of an item whose versions differ much in worth" },
+          { label: "Without a price", value: plural(unpriced, "kind"), tip: "Not in the total: nobody trades them or tells a price" },
         ])}
         <div class="split" data-k="split">
           <nav class="maps" data-k="tabs" aria-label="Stash tabs">${tabs("order", order, [["game", "As in the game"], ["value", "By value"]], "Order of the tabs")}

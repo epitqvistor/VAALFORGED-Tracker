@@ -2,11 +2,13 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
-public enum TrackerKind { Enter, Leave, Pickup, Completed, Alive, Craft, Open }
+public enum TrackerKind { Enter, Leave, Pickup, Completed, Alive, Craft, Open, Tally }
 
 /// <param name="Word">A unique's name: the HASH32 of its row in the client's Words table.</param>
 /// <param name="Prices">"standard" or "current": the table this server's Currency Exchange trades the character's league by.</param>
-public sealed record PickupInfo(string Base, string Name, uint? Word, int Count, string Rarity, int ItemLevel, bool Identified, string Prices);
+/// <param name="Foulborn">The unique has Foulborn modifiers, which give it another worth.</param>
+public sealed record PickupInfo(string Base, string Name, uint? Word, int Count, string Rarity, int ItemLevel, bool Identified, string Prices,
+    bool Foulborn = false);
 
 /// <summary>A currency item used on a map. <paramref name="From"/> and <paramref name="To"/> tell which map it was before and after, so that
 /// the program can add up what was spent on one map until it is opened.</summary>
@@ -36,6 +38,7 @@ public sealed record TrackerEvent(TrackerKind Kind, long T, string Character, st
 {
     public CraftInfo? Craft { get; init; }
     public OpenInfo? Open { get; init; }
+    public TallyInfo? Tally { get; init; }
 
     public string ToJson()
     {
@@ -52,6 +55,7 @@ public sealed record TrackerEvent(TrackerKind Kind, long T, string Character, st
                 TrackerKind.Completed => "completed",
                 TrackerKind.Craft => "craft",
                 TrackerKind.Open => "open",
+                TrackerKind.Tally => "tally",
                 _ => "alive",
             });
             w.WriteNumber("t", T);
@@ -71,6 +75,7 @@ public sealed record TrackerEvent(TrackerKind Kind, long T, string Character, st
                 w.WriteNumber("itemLevel", p.ItemLevel);
                 w.WriteBoolean("identified", p.Identified);
                 w.WriteString("prices", p.Prices);
+                if (p.Foulborn) w.WriteBoolean("foulborn", true);
             }
             if (Craft is { } c)
             {
@@ -81,6 +86,13 @@ public sealed record TrackerEvent(TrackerKind Kind, long T, string Character, st
                 w.WriteString("prices", c.Prices);
             }
             if (Open is { } o) WriteOpen(w, o);
+            if (Tally is { } tally)
+            {
+                w.WriteStartArray("kills");
+                foreach (int n in (ReadOnlySpan<int>)[tally.Normal, tally.Magic, tally.Rare, tally.Unique]) w.WriteNumberValue(n);
+                w.WriteEndArray();
+                w.WriteNumber("gold", tally.Gold);
+            }
             w.WriteEndObject();
         }
         return Encoding.UTF8.GetString(buffer.ToArray());

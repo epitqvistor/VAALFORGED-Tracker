@@ -44,10 +44,17 @@ The overlay's page may only call `overlay_ready`, `finish_moving`, `overlay_heig
 
 ## History file
 
-`history.db` is at version 3. Version 2 added to each pickup whether its price was of that hour (`market`) or of another one
+Version 2 added to each pickup whether its price was of that hour (`market`) or of another one
 (`older`). Version 3 adds what a map was like (`runs.opened`, JSON, null when its opening was not seen) and the table `costs`: what
 went into the map device and, with `rolling`, the currency used on the map, each with its price. Older files are converted on the
 first start, after a copy is made as `history-v1.db` or `history-v2.db`.
+
+New in 0.5: the history is at version 4, with `kills_normal`, `kills_magic`, `kills_rare`, `kills_unique` and `gold` on `runs`, null
+when nobody counted. `tally` (`kills`: normal, magic, rare, unique; `gold`) on maps, sessions and the overlay. The window `kills` gets
+the same `overlay` event and may call only `overlay_ready`; `finish_moving` ends moving for both windows.
+
+New in 0.4: `offers` on `PricesView`, when poe.ninja was asked last, null before. `market` and `older` now also stand for its prices.
+The answers are kept in `market.json` beside the history.
 
 New in 0.3: `cost` on sessions, history rows, runs and the overlay, with `costs` and `opened` on maps and runs, and `costed` (of how
 many maps the cost is known) on history rows.

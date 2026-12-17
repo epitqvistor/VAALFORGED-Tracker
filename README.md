@@ -9,9 +9,10 @@ Sessions are saved, so you can look back at an evening of mapping later.
 
 It has two parts:
 
-- **The mod** (`mods/vaalforged-tracker/`) runs in the LocalExile server and writes down map changes, pickups and what lies in your stash.
+- **The mod** (`mods/vaalforged-tracker/`) runs in the LocalExile server and writes down map changes, pickups, kills, gold and what lies in your stash.
 - **The program** (`app/`) is a Windows application that reads those notes. It shows the session in a window and as an
   overlay over the game. It never touches the game's process: it reads the notes, prices, names and pictures from files.
+  For prices the exchange does not have it asks the website poe.ninja.
 
 ## Required mods
 
@@ -20,12 +21,11 @@ For the tracker to work fully you need **both** of these, installed and turned o
 | Mod | Author | Where to get it | What it does for the tracker | Without it |
 |---|---|---|---|---|
 | **Vaalforged Tracker** (`vaalforged-tracker`) | Vaalytics | this repository | writes down your maps, pickups and stash | **nothing works**: no maps, no loot, no overlay |
-| **Live Economy** (`liveeconomy`) | JetStream | [LocalExile-Mods](https://github.com/LocalExile/LocalExile-Mods/tree/main/mods/liveeconomy) | keeps the prices up to date | maps, times and items are still tracked, but loot picked up before there were any prices shows **"No price"** for good |
+| **Live Economy** (`liveeconomy`) | JetStream | [LocalExile-Mods](https://github.com/LocalExile/LocalExile-Mods/tree/main/mods/liveeconomy) | keeps the prices up to date | maps, times and items are still tracked, but nothing has a price; what you found meanwhile is estimated once Live Economy is on |
 
 **No other mod is needed**, and neither is the LECE client extender.
 
-Turn Live Economy on **before** you start mapping: an item keeps the price it had when you picked it up. Prices cover what
-the Currency Exchange trades. Uniques, rares and items added by other mods are listed without a price.
+Turn Live Economy on **before** you start mapping: an item keeps the price it had when you picked it up.
 
 Mods that pick items up for you, such as loot pets, work beside the tracker, but what they pick up is not counted.
 
@@ -41,7 +41,7 @@ You also need:
 1. In Waypoint's **Browse** panel add `https://github.com/epitqvistor/VAALFORGED-Tracker`, install the mod
    **Vaalforged Tracker** and restart LocalExile.
 2. Install and turn on **Live Economy** as well, for the prices.
-3. Run `Vaalforged Tracker_0.3.1_x64-setup.exe`, which for now you have to build yourself (below). It installs for your user only and needs no administrator rights.
+3. Run `Vaalforged Tracker_0.5.1_x64-setup.exe`, which for now you have to build yourself (below). It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
 4. Start the program and choose your LocalExile folder: the one that holds `Client` and `data`.
@@ -67,9 +67,14 @@ there when you last had it open, at the prices of now. Guild and merchant tabs a
 
 **Cost and profit.** A map costs what went into the map device beside it, such as scarabs and fragments, and the currency you
 used on it, at the prices of that time: 14 Chaos Orbs of rolling are 14 c. The cost follows the map, so a map rolled today and run
-tomorrow costs tomorrow's session. Profit is the value of the loot without that cost. Maps themselves have no price on the
-exchange, so they are listed without one, and a map you never run costs nothing. Only maps you open yourself are counted, from
+tomorrow costs tomorrow's session. Profit is the value of the loot without that cost. The map itself counts at
+what players ask for a plain one, and a map you never run costs nothing. Only maps you open yourself are counted, from
 version 0.3.0 of the mod on; older ones show no cost. Crafting at the map device or a bench is not seen.
+
+**Gold and kills.** A line under the overlay shows the gold that came in and the monsters killed in this map. The *kill counter* is a
+small window of its own with normal, magic, rare and boss monsters, for the map and the session. Both can be switched off in
+Settings, and **Move overlay** lets you drag both windows. Kills of your minions, totems and traps are yours too. Every unique
+monster counts as a boss, rogue exiles included. This needs version 0.5.0 of the mod.
 
 **What pays** holds the maps with one modifier against all your other maps. Single drops swing such numbers a lot, so a difference
 that luck alone could explain is marked with a question mark.
@@ -79,17 +84,26 @@ value. *Expanded* hangs a panel under it: the session per hour and per map, this
 the last valuable drops. Press **Move overlay** in Settings to drag it, change its size and switch its mode; opacity and the parts
 shown are in Settings too. It lets every click through to the game.
 
-**Prices** are those of the time an item was picked up, give or take three hours. Where only another hour's price is known the
-item's value is marked with ≈, and what has no price is listed without one and left out of every total.
+**Prices** are those of the time an item was picked up, give or take three hours. They come from two places:
+
+- **Live Economy** for everything the Currency Exchange trades.
+- **[poe.ninja](https://poe.ninja)** for the rest: uniques, maps, gems and what the exchange has no price for. The program asks it
+  every three hours for the league Live Economy follows. Nothing about you or your loot is sent, only the league's name.
+
+A value marked with ≈ is an estimate: a price of another time, the last price from an earlier league for things that are no longer
+traded, or a unique that comes in versions of very different worth, where the most offered one counts. Five and six links are not
+seen, and a gem counts as one of level 1. A unique has a price before you identify it, from version 0.4.0 of the mod on. Rares,
+plain equipment and the few things nobody offers have no price; they are listed without one and left out of every total. Loot that
+had no price when you found it gets an estimate as soon as there is one.
 
 You can close the program while you play. The mod keeps writing, and the program catches up the next time you open it.
 
-**Counted:** items you pick up from the ground in maps.
-**Not counted:** gold, quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and items
-picked up by pets. Uniques and rares are listed without a price.
+**Counted:** items you pick up from the ground in maps, gold that comes in while you are in a map, and kills.
+**Not counted:** quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and items
+picked up by pets.
 
 The program keeps its history, settings and converted pictures in `%APPDATA%\Vaalforged Tracker`.
-Version 0.3 converts an older history once and leaves a copy of it there as `history-v1.db` or `history-v2.db`.
+Versions 0.3 and 0.5 convert an older history once and leaves a copy of it there as `history-v1.db`, `history-v2.db` or `history-v3.db`.
 
 ## Build
 

@@ -36,3 +36,10 @@ Not tried on the development machine either:
 26. [ ] Put a rolled map into the stash, restart the server, take it out and run it: its orbs are still counted.
 27. [ ] Open a map with fragments alone, and enter a map a friend opened: the first has a cost, the second none.
 28. [ ] Update from 0.2.3: the old sessions have the same values and no cost, and `history-v2.db` lies beside `history.db`.
+29. [ ] Pick up an unidentified unique: the tracker names it and shows its price, and after identifying it is the same one.
+30. [ ] Unplug the network, start the program: it works with the prices it has, and nothing hangs.
+31. [ ] Update from 0.3: uniques whose name is known, maps and gems found earlier have an estimate (≈) after a minute or two.
+32. [ ] Kill monsters in a map, some with minions or traps: the counts go up within a second or two, by the right rarity.
+33. [ ] Pick up gold: the line under the overlay goes up by the amount the game shows.
+34. [ ] Settings, "Move overlay": both windows can be dragged, stay after Done and after the program starts again.
+35. [ ] Update from 0.3: the old sessions are all there without kills, and `history-v3.db` lies beside `history.db`.

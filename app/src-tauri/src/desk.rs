@@ -106,7 +106,7 @@ impl Desk {
         };
         self.events = dev_path("TRACKER_EVENTS_DIR").unwrap_or_else(|| folder.join("data/mods/vaalforged-tracker"));
         let engine = GameData::open(&folder.join("data/client.db")).map_err(|e| e.to_string()).and_then(|data| {
-            let prices = Prices::new(folder.join("data/currency-exchange-rates.json"));
+            let prices = Prices::new(folder.join("data/currency-exchange-rates.json")).with_market(self.offers_file());
             Engine::open(&self.dir.join("history.db"), &self.events, prices, data).map_err(|e| e.to_string())
         });
         self.setup = match engine {
@@ -139,6 +139,15 @@ impl Desk {
 
     pub fn cache_dir(&self) -> PathBuf {
         self.dir.join("art")
+    }
+
+    fn offers_file(&self) -> PathBuf {
+        self.dir.join("market.json")
+    }
+
+    /// Where other prices are kept, and the leagues they are needed for.
+    pub fn offers_wanted(&self) -> (PathBuf, Vec<String>) {
+        (self.offers_file(), self.engine.as_ref().map(|e| e.known_prices().leagues()).unwrap_or_default())
     }
 
     /// The LocalExile folder, once it works.

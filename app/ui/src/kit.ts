@@ -62,16 +62,16 @@ export const toggle = (id: string, label: string, on: boolean) =>
   `<label class="check"><input type="checkbox" role="switch" data-in="${id}"${on ? " checked" : ""}><span>${label}</span></label>`;
 
 const WORTH: Record<Worth, string> = {
-  market: "Currency Exchange price of that time",
-  older: "Estimate: the exchange's price of the nearest known hour",
+  market: "Price of that time, from the Currency Exchange or poe.ninja",
+  older: "Estimate: a price of another time or league, or from very different offers",
   unpriced: "The exchange trades this, but had no price for it",
-  untraded: "The exchange does not trade this, so it has no price",
+  untraded: "No market price is known for this",
 };
 
 /** A value with how sure it is: an estimate carries a sign, and no price says why. */
 export function value(chaos: number | null, divine: number | null, worth: Worth): string {
   if (chaos !== null) return worth === "older" ? `<span class="worth"${tip(WORTH.older)}><i>≈</i> ${money(chaos, divine)}</span>` : `<span class="worth">${money(chaos, divine)}</span>`;
-  return `<span class="none"${tip(WORTH[worth])}>${worth === "unpriced" ? "No price" : "Not traded"}</span>`;
+  return `<span class="none"${tip(WORTH[worth])}>No price</span>`;
 }
 
 /** A large amount with its orb. */

@@ -68,6 +68,7 @@
       "rune": "Art/Dunes.dds",
       "seconds": 140,
       "started": 1797469244000,
+      "tally": null,
       "unpriced": {
         "other": 0,
         "rares": 0,
@@ -169,6 +170,7 @@
       "rune": null,
       "seconds": 150,
       "started": 1797469428000,
+      "tally": null,
       "unpriced": {
         "other": 0,
         "rares": 0,
@@ -214,6 +216,7 @@
       "rune": null,
       "seconds": 104,
       "started": 1797469628000,
+      "tally": null,
       "unpriced": {
         "other": 0,
         "rares": 1,
@@ -247,6 +250,7 @@
       "rune": "Art/Dunes.dds",
       "seconds": 40,
       "started": 1797470080000,
+      "tally": null,
       "unpriced": {
         "other": 0,
         "rares": 0,
@@ -267,6 +271,7 @@
       "rune": null,
       "seconds": 72,
       "started": 1797470402000,
+      "tally": null,
       "unpriced": {
         "other": 0,
         "rares": 0,
@@ -300,6 +305,7 @@
       "rune": null,
       "seconds": 78,
       "started": 1797470518000,
+      "tally": null,
       "unpriced": {
         "other": 1,
         "rares": 0,
@@ -311,5 +317,6 @@
   "perHour": null,
   "running": true,
   "seconds": 584,
-  "started": 1797469244000
+  "started": 1797469244000,
+  "tally": null
 }

@@ -1,4 +1,4 @@
-//! The band over the game: where it stands, when it shows, and moving it.
+//! The windows over the game, the band and the count of kills: where they stand, when they show, and moving them.
 
 use crate::Shared;
 use crate::settings::{Currency, OverlayMode, OverlayParts, Rect, Settings};
@@ -57,17 +57,45 @@ fn pos_of(overlay: Rect, game: Rect) -> (f32, f32) {
     (part(overlay.x, overlay.w, game.x, game.w), part(overlay.y, overlay.h, game.y, game.h))
 }
 
+/// A window over the game.
+struct Piece {
+    label: &'static str,
+    page: &'static str,
+    title: &'static str,
+    /// At 100 %, in its own pixels.
+    size: (f64, f64),
+    /// Where its middle is until the player moves it. `None`: top centre.
+    stands: Option<(f32, f32)>,
+}
+
+const PIECES: [Piece; 2] = [
+    Piece { label: "overlay", page: "overlay.html", title: "Vaalforged Tracker overlay", size: SIZE, stands: None },
+    Piece {
+        label: "kills",
+        page: "kills.html",
+        title: "Vaalforged Tracker kills",
+        size: (248.0, 176.0),
+        stands: Some((0.0, 0.4)),
+    },
+];
+
+/// What a window was told last.
 #[derive(Default)]
-pub struct Overlay {
-    pub moving: bool,
+struct Own {
     shown: bool,
     at: Option<Rect>,
     zoom: f32,
     /// What the page takes, in its own pixels.
     height: Option<f64>,
+    sent: String,
+}
+
+#[derive(Default)]
+pub struct Overlay {
+    pub moving: bool,
     /// Where the game was last seen.
     game: Option<Rect>,
-    sent: String,
+    pieces: [Own; 2],
 }
 
 #[derive(Serialize)]
@@ -87,41 +115,35 @@ struct Page<'a> {
 }
 
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
-    let window = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-        .title("Vaalforged Tracker overlay")
-        .decorations(false)
-        .transparent(true)
-        .shadow(false)
-        .resizable(false)
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .focusable(false)
-        .focused(false)
-        .visible(false)
-        .inner_size(SIZE.0, SIZE.1)
-        .build()?;
-    crate::frameless::strip(&window);
-    window.set_ignore_cursor_events(true)
+    for piece in &PIECES {
+        let window = WebviewWindowBuilder::new(app, piece.label, WebviewUrl::App(piece.page.into()))
+            .title(piece.title)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .resizable(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .focusable(false)
+            .focused(false)
+            .visible(false)
+            .inner_size(piece.size.0, piece.size.1)
+            .build()?;
+        crate::frameless::strip(&window);
+        window.set_ignore_cursor_events(true)?;
+    }
+    Ok(())
 }
 
-/// Brings the overlay in line with the game and the session; called a few times a second.
+/// Brings the windows in line with the game and the session; called a few times a second.
 pub fn follow(app: &AppHandle, settings: &Settings, game: Option<Rect>, view: Option<&OverlayView>) -> tauri::Result<()> {
-    let Some(window) = app.get_webview_window("overlay") else { return Ok(()) };
     let shared = app.state::<Shared>();
-    let mut own = shared.overlay();
-    own.game = game.or(own.game);
-    let wanted = own.moving || (settings.overlay && game.is_some() && view.is_some());
-    if !wanted {
-        if own.shown {
-            own.shown = false;
-            window.hide()?;
-        }
-        return Ok(());
-    }
-
+    let mut overlay = shared.overlay();
+    let Overlay { moving, game: seen, pieces } = &mut *overlay;
+    *seen = game.or(*seen);
     let page = Page {
         view,
-        moving: own.moving,
+        moving: *moving,
         theme: settings.theme,
         animations: settings.animations,
         mode: settings.overlay_mode,
@@ -132,25 +154,55 @@ pub fn follow(app: &AppHandle, settings: &Settings, game: Option<Rect>, view: Op
         valuable_from: settings.valuable_from,
         currency: settings.currency,
     };
-    let text = serde_json::to_string(&page)?;
+    let over_game = |wanted: bool| wanted && game.is_some() && view.is_some();
+    // Without a count there is nothing to show; an older mod does not count.
+    let counted = view.is_some_and(|v| v.session.tally.is_some());
+    let wanted = [*moving || over_game(settings.overlay), settings.kills && (*moving || over_game(counted))];
+    let places = [settings.overlay_pos, settings.kills_pos];
+    for (i, piece) in PIECES.iter().enumerate() {
+        if let Some(window) = app.get_webview_window(piece.label) {
+            let pos = places[i].or(piece.stands);
+            show(&window, piece, &mut pieces[i], wanted[i].then_some(&page), *seen, pos)?;
+        }
+    }
+    Ok(())
+}
+
+/// `page` is `None` for a window that should not be seen.
+fn show(
+    window: &WebviewWindow,
+    piece: &Piece,
+    own: &mut Own,
+    page: Option<&Page>,
+    game: Option<Rect>,
+    pos: Option<(f32, f32)>,
+) -> tauri::Result<()> {
+    let Some(page) = page else {
+        if own.shown {
+            own.shown = false;
+            window.hide()?;
+        }
+        return Ok(());
+    };
+    let text = serde_json::to_string(page)?;
     if text != own.sent {
-        window.emit_to("overlay", "overlay", &page)?;
+        window.emit_to(piece.label, "overlay", page)?;
         own.sent = text;
     }
-    if own.zoom != settings.overlay_scale {
-        window.set_zoom(f64::from(settings.overlay_scale))?;
-        own.zoom = settings.overlay_scale;
+    if own.zoom != page.scale {
+        window.set_zoom(f64::from(page.scale))?;
+        own.zoom = page.scale;
     }
     let monitors = window.available_monitors()?;
     let areas: Vec<Rect> = monitors.iter().map(area).collect();
-    let over = own.game.or(stand_in(&window)).unwrap_or(Rect { x: 0, y: 0, w: 1920, h: 1080 });
+    let over = game.or(stand_in(window)).unwrap_or(Rect { x: 0, y: 0, w: 1920, h: 1080 });
     let middle = (over.x + over.w / 2, over.y + over.h / 2);
     let scale = areas.iter().position(|a| a.contains(middle)).map_or(1.0, |i| monitors[i].scale_factor());
-    let px = |css: f64| (css * scale * f64::from(settings.overlay_scale)).round() as u32;
-    let (size, height) = ((px(SIZE.0), px(SIZE.1)), px(own.height.unwrap_or(SIZE.1)));
-    let mut at = place(over, settings.overlay_pos, size, height, &areas);
+    let px = |css: f64| (css * scale * f64::from(page.scale)).round() as u32;
+    let (size, height) = ((px(piece.size.0), px(piece.size.1)), px(own.height.unwrap_or(piece.size.1)));
+    let mut at = place(over, pos, size, height, &areas);
     // Once it is being dragged it stays where the player puts it.
-    if let Some(now) = own.at.filter(|_| own.moving && own.shown) {
+    if let Some(now) = own.at.filter(|_| page.moving && own.shown) {
         (at.x, at.y) = (now.x, now.y);
         if (now.w, now.h) != (at.w, at.h) {
             let on_screen = window.outer_position()?;
@@ -172,39 +224,64 @@ pub fn follow(app: &AppHandle, settings: &Settings, game: Option<Rect>, view: Op
     Ok(())
 }
 
-/// Has the page drawn again, after it loaded.
+/// Has the pages drawn again, after one loaded.
 pub fn redraw(app: &AppHandle) {
-    app.state::<Shared>().overlay().sent.clear();
+    for own in &mut app.state::<Shared>().overlay().pieces {
+        own.sent.clear();
+    }
 }
 
-/// From the page: how tall what it shows is.
+/// The pages start again, with the pictures of another folder.
+pub fn reload(app: &AppHandle) {
+    for window in windows(app) {
+        let _ = window.reload();
+    }
+}
+
+fn windows(app: &AppHandle) -> impl Iterator<Item = WebviewWindow> {
+    PIECES.iter().filter_map(|p| app.get_webview_window(p.label))
+}
+
+/// From the band's page: how tall what it shows is.
 pub fn set_height(app: &AppHandle, height: f64) {
     if height.is_finite() {
-        app.state::<Shared>().overlay().height = Some(height.clamp(SIZE.1 / 2.0, TALLEST).ceil());
+        app.state::<Shared>().overlay().pieces[0].height = Some(height.clamp(SIZE.1 / 2.0, TALLEST).ceil());
     }
 }
 
 pub fn start_moving(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(window) = app.get_webview_window("overlay") {
-        app.state::<Shared>().overlay().moving = true;
-        window.set_ignore_cursor_events(false)?;
-    }
-    Ok(())
+    app.state::<Shared>().overlay().moving = true;
+    windows(app).try_for_each(|w| w.set_ignore_cursor_events(false))
 }
 
-/// Gives back the new place, relative to the game, or to the screen when the game was not seen yet.
-pub fn finish_moving(app: &AppHandle) -> tauri::Result<Option<(f32, f32)>> {
-    let Some(window) = app.get_webview_window("overlay") else { return Ok(None) };
-    window.set_ignore_cursor_events(true)?;
-    let (at, size) = (window.outer_position()?, window.outer_size()?);
-    let over = stand_in(&window);
+/// Gives back the new places, relative to the game, or to the screen when the game was not seen yet; `None` for a window
+/// that was not shown.
+pub fn finish_moving(app: &AppHandle) -> tauri::Result<[Option<(f32, f32)>; 2]> {
+    let mut places = [None; 2];
+    let mut on_screen = [None; 2];
+    for (piece, at) in PIECES.iter().zip(&mut on_screen) {
+        if let Some(window) = app.get_webview_window(piece.label) {
+            window.set_ignore_cursor_events(true)?;
+            *at = Some((window.outer_position()?, window.outer_size()?, stand_in(&window)));
+        }
+    }
     let shared = app.state::<Shared>();
-    let mut own = shared.overlay();
-    own.moving = false;
-    own.at = None;
-    let band = f64::from(size.width) * SIZE.1 / SIZE.0;
-    let now = Rect { x: at.x, y: at.y, w: size.width as i32, h: band.round() as i32 };
-    Ok(own.game.or(over).map(|game| pos_of(now, game)))
+    let mut overlay = shared.overlay();
+    overlay.moving = false;
+    let game = overlay.game;
+    for (i, at) in on_screen.into_iter().enumerate() {
+        let own = &mut overlay.pieces[i];
+        if let Some((at, size, screen)) = at
+            && own.shown
+        {
+            // Without the panel of the band: opening it must not move the band.
+            let h = f64::from(size.width) * PIECES[i].size.1 / PIECES[i].size.0;
+            let now = Rect { x: at.x, y: at.y, w: size.width as i32, h: h.round() as i32 };
+            places[i] = game.or(screen).map(|game| pos_of(now, game));
+        }
+        own.at = None;
+    }
+    Ok(places)
 }
 
 fn area(m: &tauri::Monitor) -> Rect {

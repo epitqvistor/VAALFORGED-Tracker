@@ -3,7 +3,7 @@
 
 use crate::events::{PriceTable, Rarity};
 use crate::gamedata::{Category, GameData};
-use crate::prices::Prices;
+use crate::prices::{Prices, What};
 use crate::views::Worth;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -37,6 +37,8 @@ struct Item {
     word: Option<u32>,
     count: u64,
     rarity: Rarity,
+    #[serde(default)]
+    foulborn: bool,
 }
 
 /// One account's stash in one league.
@@ -104,14 +106,16 @@ fn read(path: &Path, data: &GameData, prices: &Prices, now: i64) -> Option<Stash
         return None;
     }
     let row = |i: Item| {
-        let price = prices.price(&i.base, file.prices, now);
+        let name = data.item_name(i.word, i.foulborn).unwrap_or(i.name);
+        let what = What { base: &i.base, name: &name, unique: i.rarity == Rarity::Unique };
+        let price = prices.price(what, file.prices, now);
         StashRow {
             icon: data.icon(&i.base).map(Into::into),
             category: data.category(&i.base, i.rarity),
             worth: Worth::of(price.map(|p| p.priced), data.traded(&i.base)),
             unit: price.map(|p| p.chaos),
             chaos: price.map(|p| p.chaos * i.count as f64),
-            name: i.word.and_then(|w| data.word(w)).map_or(i.name, Into::into),
+            name,
             base: i.base,
             rarity: i.rarity,
             count: i.count,

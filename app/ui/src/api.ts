@@ -2,7 +2,7 @@
 
 export type Category = "currency" | "scarab" | "card" | "map" | "unique" | "rare" | "other";
 export type Rarity = "normal" | "magic" | "rare" | "unique";
-/** `older`: the exchange's price of the nearest known hour. `unpriced`: traded, but without a price. `untraded`: no source. */
+/** `older`: an estimate, from another time or league or from very different offers. `unpriced`: traded, but without a price. `untraded`: no source. */
 export type Worth = "market" | "older" | "unpriced" | "untraded";
 
 export interface Drop {
@@ -18,6 +18,12 @@ export interface Drop {
   /** For all of them. */
   chaos: number | null;
   worth: Worth;
+}
+
+/** Killed monsters (normal, magic, rare, unique) and the gold that came in. */
+export interface Tally {
+  kills: [number, number, number, number];
+  gold: number;
 }
 
 /** `chaos` is null when there is loot and none of it has a price; the same in the other views. */
@@ -36,6 +42,8 @@ export interface MapView {
   cost: number | null;
   costs: Cost[];
   opened: OpenedView | null;
+  /** Null when the mod did not count yet; the same in the other views. */
+  tally: Tally | null;
   drops: Drop[];
   unpriced: { uniques: number; rares: number; other: number };
 }
@@ -75,6 +83,7 @@ export interface SessionView {
   perHour: number | null;
   /** Null when it is not known of any map. */
   cost: number | null;
+  tally: Tally | null;
   best: Drop | null;
   asksAbout: { hoursAgo: number } | null;
   maps: MapView[];
@@ -112,6 +121,8 @@ export interface OverlayView {
   divine: number | null;
   /** Of the open map, else of the session. */
   cost: number | null;
+  /** Of the open map, else of the session. */
+  tally: Tally | null;
   maps: number;
   recent: Drop[];
   items: number;
@@ -122,6 +133,7 @@ export interface OverlayView {
     chaos: number | null;
     perHour: number | null;
     cost: number | null;
+    tally: Tally | null;
     /** Of the maps left behind; no value when nothing in them has a price. */
     average: { chaos: number | null; seconds: number } | null;
     items: number;
@@ -193,6 +205,8 @@ export interface Find {
 export interface PricesView {
   league: string;
   hour: number;
+  /** When poe.ninja was asked for the rest; null before the first time. */
+  offers: number | null;
   divine: [number, number][];
 }
 
@@ -258,6 +272,8 @@ export interface OverlayParts {
   progress: boolean;
   loot: boolean;
   drops: boolean;
+  /** Gold and killed monsters, in both modes. */
+  tally: boolean;
   feed: boolean;
 }
 export type FolderCheck = "ok" | "missingClientDb" | "missingClient";
@@ -272,6 +288,9 @@ export interface Settings {
   overlayMode: OverlayMode;
   overlayOpacity: number;
   overlayParts: OverlayParts;
+  /** The window that counts monsters by rarity. */
+  kills: boolean;
+  killsPos: [number, number] | null;
   overlayValuableOnly: boolean;
   valuableFrom: number;
   currency: Currency;

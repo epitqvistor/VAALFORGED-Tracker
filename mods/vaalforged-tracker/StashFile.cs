@@ -4,7 +4,8 @@ using System.Text.Json;
 
 /// <summary>One kind of item in a tab, all of its stacks together.</summary>
 /// <param name="Word">As in <see cref="PickupInfo"/>.</param>
-public sealed record StashItem(string Base, string Name, uint? Word, string Rarity, bool Identified);
+/// <param name="Foulborn">As in <see cref="PickupInfo"/>.</param>
+public sealed record StashItem(string Base, string Name, uint? Word, string Rarity, bool Identified, bool Foulborn = false);
 
 /// <summary>A tab as the player sees it: the pages of a map or unique tab are part of it.</summary>
 /// <param name="Type">The stash type's name, such as "CurrencyStash".</param>
@@ -17,7 +18,7 @@ public sealed record StashTab(int Index, string Name, string Type, string? Folde
 
     /// <summary>In an order of their own, so the same items give the same text wherever they lie.</summary>
     public IEnumerable<(StashItem Item, long Count)> Items() =>
-        _items.OrderBy(p => p.Key.Base, StringComparer.Ordinal).ThenBy(p => p.Key.Word).ThenBy(p => p.Key.Rarity, StringComparer.Ordinal)
+        _items.OrderBy(p => p.Key.Base, StringComparer.Ordinal).ThenBy(p => p.Key.Word).ThenBy(p => p.Key.Foulborn).ThenBy(p => p.Key.Rarity, StringComparer.Ordinal)
             .ThenBy(p => p.Key.Identified).ThenBy(p => p.Key.Name, StringComparer.Ordinal).Select(p => (p.Key, p.Value));
 }
 
@@ -80,6 +81,7 @@ public sealed class StashFile(string folder)
                     w.WriteNumber("count", count);
                     w.WriteString("rarity", item.Rarity);
                     w.WriteBoolean("identified", item.Identified);
+                    if (item.Foulborn) w.WriteBoolean("foulborn", true);
                     w.WriteEndObject();
                 }
                 w.WriteEndArray();

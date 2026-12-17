@@ -1,9 +1,9 @@
 //! What the windows draw. `ui/src/api.ts` has the same shapes.
 
 use crate::engine::EngineError;
-use crate::events::{Opened, Rarity};
+use crate::events::{Opened, Rarity, Tally};
 use crate::gamedata::{Category, GameData};
-use crate::prices::{Priced, Prices};
+use crate::prices::{Priced, Prices, What};
 use crate::rules::{RunId, SILENCE, SessionId};
 use crate::store::{CostRow, PickupRow, RunRow, SessionRow, Store};
 use serde::Serialize;
@@ -30,6 +30,8 @@ pub struct SessionView {
     pub per_hour: Option<f64>,
     /// What went into the maps; `None` when that is not known of any.
     pub cost: Option<f64>,
+    /// `None` when nobody counted. The same in the other views.
+    pub tally: Option<Tally>,
     pub best: Option<Drop>,
     pub asks_about: Option<Question>,
     pub maps: Vec<MapView>,
@@ -59,6 +61,7 @@ pub struct MapView {
     pub cost: Option<f64>,
     pub costs: Vec<Cost>,
     pub opened: Option<OpenedView>,
+    pub tally: Option<Tally>,
     pub drops: Vec<Drop>,
     pub unpriced: Unpriced,
 }
@@ -123,13 +126,13 @@ pub struct Drop {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Worth {
-    /// The Currency Exchange's price of that hour.
+    /// The price of that time.
     Market,
-    /// The exchange's price of the nearest known hour: an estimate.
+    /// The price of another time, or a rough one: an estimate.
     Older,
     /// The exchange trades it, but had no price.
     Unpriced,
-    /// The exchange does not trade it: uniques, rares, gems and the like.
+    /// Nobody tells its price: rares, gems and the like.
     Untraded,
 }
 
@@ -189,6 +192,8 @@ pub struct OverlayView {
     pub divine: Option<f64>,
     /// Of the open map, else of the session.
     pub cost: Option<f64>,
+    /// Of the open map, else of the session.
+    pub tally: Option<Tally>,
     pub maps: usize,
     /// The last three pickups, newest first.
     pub recent: Vec<Drop>,
@@ -214,6 +219,7 @@ pub struct OverlaySession {
     pub chaos: Option<f64>,
     pub per_hour: Option<f64>,
     pub cost: Option<f64>,
+    pub tally: Option<Tally>,
     /// Of the maps left behind; `None` while there is none.
     pub average: Option<Average>,
     pub items: usize,
@@ -313,6 +319,8 @@ pub struct PricesView {
     pub league: String,
     /// The hour the prices are from.
     pub hour: i64,
+    /// When poe.ninja was asked for the rest; `None` before the first time.
+    pub offers: Option<i64>,
     /// (UTC milliseconds, chaos)
     pub divine: Vec<(i64, f64)>,
 }
@@ -433,6 +441,7 @@ pub fn overlay_of(s: &SessionView, telling: f64) -> OverlayView {
         chaos: map.map_or(s.chaos, |m| m.chaos),
         divine: s.divine,
         cost: map.map_or(s.cost, |m| m.cost),
+        tally: map.map_or(s.tally, |m| m.tally),
         maps: s.maps.len(),
         recent: newest(s, |_| true),
         items: map.map_or_else(|| items(&s.maps), |m| m.drops.len()),
@@ -443,6 +452,7 @@ pub fn overlay_of(s: &SessionView, telling: f64) -> OverlayView {
             chaos: s.chaos,
             per_hour: s.per_hour,
             cost: s.cost,
+            tally: s.tally,
             average,
             items: items(&s.maps),
             completed: s.maps.iter().filter(|m| m.completed).count(),
@@ -534,8 +544,9 @@ pub fn loot(store: &Store, data: &GameData, prices: &Prices, now: i64, scope: &S
                 }
                 let (row, maps) = kinds.entry((d.base.clone(), d.name.clone(), d.rarity)).or_insert_with(|| {
                     let trend = prices.trend(&d.base);
+                    let what = What { base: &d.base, name: &d.name, unique: d.rarity == Rarity::Unique };
                     let row = LootRow {
-                        now: trend.last().map(|(_, chaos)| *chaos),
+                        now: prices.price(what, crate::events::PriceTable::Current, now).map(|p| p.chaos),
                         trend: trend.into_iter().map(|(_, chaos)| chaos).collect(),
                         base: d.base,
                         name: d.name,
@@ -610,7 +621,12 @@ pub fn finds(
 
 pub fn prices(prices: &Prices) -> Option<PricesView> {
     let (league, hour) = prices.source()?;
-    Some(PricesView { league: league.into(), hour, divine: prices.trend(crate::prices::DIVINE_ORB) })
+    Some(PricesView {
+        league: league.into(),
+        hour,
+        offers: prices.offers_from(),
+        divine: prices.trend(crate::prices::DIVINE_ORB),
+    })
 }
 
 /// Every pickup as a table other programs open (CSV).
@@ -683,6 +699,7 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
     let chaos = worth(maps.iter().flat_map(|m| &m.drops));
     let seconds = maps.iter().map(|m| m.seconds).sum();
     let cost = maps.iter().any(|m| m.cost.is_some()).then(|| maps.iter().filter_map(|m| m.cost).sum());
+    let tally = maps.iter().any(|m| m.tally.is_some()).then(|| maps.iter().filter_map(|m| m.tally).sum());
     let asks_about = match row.asks_about {
         Some(older) => store.session(older)?.and_then(|o| o.ended).map(|e| Question { hours_ago: (row.started - e) / 3_600_000 }),
         None => None,
@@ -697,6 +714,7 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
         seconds,
         per_hour: chaos.filter(|_| seconds >= PER_HOUR_FROM).map(|c| c / seconds as f64 * 3600.0),
         cost,
+        tally,
         best: best.map(|(_, d)| d),
         asks_about,
         maps,
@@ -779,6 +797,7 @@ fn map_view(
         cost: run.opened.as_ref().map(|_| costs.iter().filter_map(|c| c.chaos).sum()),
         costs,
         opened: run.opened.map(|o| opened(data, o)),
+        tally: run.tally,
         drops,
         unpriced,
     })

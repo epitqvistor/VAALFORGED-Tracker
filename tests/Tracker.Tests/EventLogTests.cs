@@ -43,6 +43,7 @@ public sealed class EventLogTests : IDisposable
                         ("Metadata/Items/Scarabs/ScarabMapsNew1", "Cartography Scarab"),
                     ])),
             },
+            At(TrackerKind.Tally, 1797469590000) with { Tally = new(41, 12, 3, 1, 1250) },
         ];
         Assert.Equal(File.ReadAllLines(Fixture()), events.Select(e => e.ToJson()));
     }

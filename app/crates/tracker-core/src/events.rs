@@ -25,6 +25,24 @@ pub enum EventKind {
     Alive,
     Craft(Craft),
     Open(Box<Open>),
+    Tally(Tally),
+}
+
+/// What was killed and how much gold came in, since the last such line or altogether.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tally {
+    /// Normal, magic, rare and unique monsters.
+    pub kills: [u32; 4],
+    pub gold: i64,
+}
+
+impl std::iter::Sum for Tally {
+    fn sum<I: Iterator<Item = Tally>>(all: I) -> Tally {
+        all.fold(Tally::default(), |a, b| Tally {
+            kills: std::array::from_fn(|i| a.kills[i] + b.kills[i]),
+            gold: a.gold + b.gold,
+        })
+    }
 }
 
 /// A currency item used on a map.
@@ -100,6 +118,8 @@ pub struct Pickup {
     pub item_level: u32,
     pub identified: bool,
     pub prices: PriceTable,
+    #[serde(default)]
+    pub foulborn: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -154,6 +174,7 @@ mod tests {
             item_level: 1,
             identified: true,
             prices: PriceTable::Current,
+            foulborn: false,
         };
         let taken = |base: &str, name: &str, count| Taken { base: base.into(), name: name.into(), count };
         let open = Open {
@@ -205,6 +226,7 @@ mod tests {
                     )
                 },
                 Event { area: "Hideout1".into(), seed: 1, ..at(1797469580000, EventKind::Open(Box::new(open))) },
+                at(1797469590000, EventKind::Tally(Tally { kills: [41, 12, 3, 1], gold: 1250 })),
             ]
         );
     }

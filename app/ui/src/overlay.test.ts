@@ -6,12 +6,12 @@ import { flash, type Look, overlayHtml } from "./overlay-view";
 
 const drop = (t: number, name: string, chaos: number | null = 2): Drop => piece(name, 2, chaos, { t });
 const view: OverlayView = {
-  inMap: true, mapName: "Dunes", rune: null, seconds: 61, ticking: true, chaos: 45.4, divine: 368, cost: 5.4, maps: 8,
+  inMap: true, mapName: "Dunes", rune: null, seconds: 61, ticking: true, chaos: 45.4, divine: 368, cost: 5.4, tally: null, maps: 8,
   recent: [drop(9_000, "Chaos Orb"), drop(5_000, "Vaal Orb"), drop(1_000, "Exalted Orb")], items: 3,
   split: [{ category: "currency", chaos: 45.4 }], valuable: [drop(8_000, "Divine Orb", 368)],
-  session: { seconds: 3600, chaos: 736, perHour: 736, cost: null, average: { chaos: 92, seconds: 450 }, items: 70, completed: 7 },
+  session: { seconds: 3600, chaos: 736, perHour: 736, cost: null, tally: null, average: { chaos: 92, seconds: 450 }, items: 70, completed: 7 },
 };
-const look: Look = { mode: "compact", scale: 1, parts: { session: true, progress: true, loot: true, drops: true, feed: true }, valuableOnly: false, moving: false };
+const look: Look = { mode: "compact", scale: 1, parts: { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }, valuableOnly: false, moving: false };
 const show = (v: OverlayView | null, now: number, late = 0, more: Partial<Look> = {}) => {
   const el = document.createElement("div");
   el.innerHTML = overlayHtml(v, now, late, { ...look, ...more });
@@ -63,7 +63,7 @@ test("expanded: the session, this map against the average, its loot and the last
 });
 
 test("expanded: hidden parts are gone, and with all of them the panel", () => {
-  const parts = { session: false, progress: false, loot: false, drops: true, feed: false };
+  const parts = { session: false, progress: false, loot: false, drops: true, tally: false, feed: false };
   const el = show(view, 10_000, 0, { mode: "expanded", parts });
   expect(el.querySelectorAll(".panel > div").length).toBe(1);
   expect(el.querySelector(".feed")).toBeNull();
@@ -121,4 +121,14 @@ test("expanded: the profit takes the place of the items once the cost is known",
   expect(nums(368).textContent).toMatch(/Profit\+1\.0 div$/);
   expect(nums(1104).querySelector(".down")!.textContent).toBe("\u22121.0 div");
   expect(show(view, 10_000, 0, { mode: "expanded" }).textContent).toContain("cost 5.4 c");
+});
+
+test("gold and kills hang under the band in both modes, unless they are switched off", () => {
+  const counted = { ...view, tally: { kills: [1200, 30, 4, 1] as [number, number, number, number], gold: 2500 } };
+  for (const mode of ["compact", "expanded"] as const) {
+    expect(show(counted, 10_000, 0, { mode }).querySelector(".panel .cats")!.textContent).toBe("Gold 2,500Killed 1,235");
+  }
+  expect(show(counted, 10_000).querySelectorAll(".panel > div"), "nothing else in the compact one").toHaveLength(1);
+  expect(show(counted, 10_000, 0, { parts: { ...look.parts, tally: false } }).querySelector(".panel")).toBeNull();
+  expect(show(view, 10_000).querySelector(".panel"), "an older mod does not count").toBeNull();
 });

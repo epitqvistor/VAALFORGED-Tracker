@@ -13,12 +13,12 @@ export const drop = (name: string, count: number, chaos: number | null, more: Pa
 export const map = (id: number, seconds: number, drops: Drop[], more: Partial<MapView> = {}): MapView => ({
   id, name: "Dunes", rune: null, started: 0, ended: 1, seconds, live: false, completed: true,
   chaos: drops.some((d) => d.chaos !== null) ? drops.reduce((sum, d) => sum + (d.chaos ?? 0), 0) : drops.length ? null : 0,
-  cost: null, costs: [], opened: null, drops, unpriced: { uniques: 0, rares: 0, other: 0 }, ...more,
+  cost: null, costs: [], opened: null, tally: null, drops, unpriced: { uniques: 0, rares: 0, other: 0 }, ...more,
 });
 
 export const settings: Settings = {
   folder: "D:/LocalExile", theme: "red", animations: true, overlay: true, overlayScale: 1, overlayPos: null, overlayMode: "compact", overlayOpacity: 1,
-  overlayParts: { session: true, progress: true, loot: true, drops: true, feed: true }, overlayValuableOnly: false, valuableFrom: 20, currency: "auto",
+  overlayParts: { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }, kills: true, killsPos: null, overlayValuableOnly: false, valuableFrom: 20, currency: "auto",
   autoStart: true, window: null, maximized: false,
 };
 

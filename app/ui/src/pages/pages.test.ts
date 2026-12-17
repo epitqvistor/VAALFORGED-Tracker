@@ -217,7 +217,7 @@ test("stash: every tab with its value, a click shows only what is in it", async 
   expect(texts(".stab b")).toEqual(["All tabs", "Dear", "Cheap", "Void"]);
   await click(p, '[data-do="tab"][data-id="1"]');
   expect(texts("tbody .item b")).toEqual(["Orb", "Ring"]);
-  expect(texts("tbody .none")).toEqual(["Not traded"]);
+  expect(texts("tbody .none")).toEqual(["No price"]);
   await click(p, '[data-do="tab"][data-id="2"]');
   expect(document.querySelector(".empty h2")!.textContent).toBe("This tab is empty");
 });
@@ -232,7 +232,7 @@ test("stash: another league is a choice, and names are never markup", async () =
 
 test("the total says how sure it is and what it leaves out", () => {
   shown(() => sure({ ...allLoot, market: 30, older: 10, unpriced: 2, untraded: 1, divine: null }));
-  expect(texts("li span")).toEqual(["Exchange price of that time", "Estimated from another time", "Traded, but no price known", "Not traded on the exchange"]);
+  expect(texts("li span")).toEqual(["Price of that time", "Estimated", "Traded, but no price known", "No market price"]);
   expect(texts("li b")).toEqual(["30 c", "10 c", "2 items", "1 item"]);
   shown(() => sure({ ...allLoot, market: 0, older: 0 }));
   expect(document.querySelector(".whole"), "no bar of nothing").toBeNull();
@@ -418,7 +418,7 @@ test("a session: what the maps cost, and what one map was like", async () => {
   const p = await open(sessionPage(ctx.app));
   expect(texts(".strip dt")).toEqual(expect.arrayContaining(["Cost of maps", "Profit"]));
   await click(p, '[data-do="view"][data-id="cost"]');
-  expect(texts(".best li")).toEqual(expect.arrayContaining([expect.stringMatching(/Chaos Orb\s*× 2\s*2\.0 c/), expect.stringMatching(/Map \(Tier 16\)\s*× 1\s*Not traded/)]));
+  expect(texts(".best li")).toEqual(expect.arrayContaining([expect.stringMatching(/Chaos Orb\s*× 2\s*2\.0 c/), expect.stringMatching(/Map \(Tier 16\)\s*× 1\s*No price/)]));
   await click(p, `[data-do="map"][data-id="${withCost.id}"]`);
   expect(texts(".mods li")).toEqual(["40% more Monster Life", "Players are Cursed with Vulnerability"]);
   expect(texts(".part > h2").join()).toContain("Rare Map (Tier 16), 20% quality (pack size)");

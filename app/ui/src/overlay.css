@@ -1,18 +1,19 @@
 #ov { isolation: isolate; position: absolute; inset: 0; font-size: 17px; text-shadow: 0 1px 3px #000; }
 .ov {
-  position: absolute; left: 20px; right: 20px; top: 4px; height: 74px; isolation: isolate;
-  display: grid; grid-template-columns: 1fr 74px 1fr; gap: 18px; align-items: center;
+  position: absolute; left: 20px; right: 20px; top: 8px; height: 74px; isolation: isolate;
+  display: grid; grid-template-columns: 1fr 84px 1fr; gap: 18px; align-items: center;
 }
-.ov::before { content: ""; position: absolute; inset: -4px -6px; z-index: -1; background: var(--plate) center / 100% 100%; }
-.ov .t, .ov .v { font: 30px/1 Fontin, "Palatino Linotype", serif; font-variant-numeric: tabular-nums; }
+/* The picture has room around its rails, so it is drawn larger: between them are 54 px for the text. Only the medallion reaches over them. */
+.ov::before { content: ""; position: absolute; inset: -19px -6px; z-index: -1; background: var(--plate) center / 100% 100%; }
+.ov .t, .ov .v { font: 27px/1 Fontin, "Palatino Linotype", serif; font-variant-numeric: tabular-nums; }
 .ov .t { text-align: right; }
-.ov small { display: block; margin-top: 3px; font-size: 15px; white-space: nowrap; color: #d8cabd; }
-.ov .t .count { font-size: 26px; }
-.ov .sum { display: flex; gap: 6px; align-items: center; height: 30px; color: var(--val); }
-.ov .v img { width: 30px; }
+.ov small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.15; white-space: nowrap; color: #d8cabd; }
+.ov .t .count { font-size: 24px; }
+.ov .sum { display: flex; gap: 6px; align-items: center; height: 27px; color: var(--val); }
+.ov .v img { width: 27px; }
 .med {
-  position: relative; display: grid; place-items: center; overflow: hidden; width: 74px; height: 74px; border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, var(--mid), #000 78%); box-shadow: 0 6px 16px #000;
+  position: relative; display: grid; place-items: center; overflow: hidden; width: 84px; height: 84px; margin: -5px 0; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, var(--mid), #000 78%); box-shadow: 0 4px 14px #000;
 }
 .med::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
@@ -24,8 +25,9 @@
 
 /* The panel of the expanded mode hangs under the band like a cloth: no box around it, only the rules between its rows. */
 .panel {
-  position: absolute; left: 44px; right: 44px; top: 76px; z-index: -1; padding: 12px 26px 6px;
-  background: linear-gradient(90deg, transparent, rgba(8, 3, 3, .86) 9% 91%, transparent);
+  position: absolute; left: 44px; right: 44px; top: 73px; z-index: -1; padding: 12px 44px 6px;
+  /* The text stays off the fading edges. */
+  background: linear-gradient(90deg, transparent, rgba(8, 3, 3, .86) 34px calc(100% - 34px), transparent);
 }
 .panel::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--rim), transparent); }
 .panel > div { padding: 7px 0; }
@@ -43,23 +45,24 @@
 .track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--tx); }
 .track i { display: block; height: 100%; background: color-mix(in srgb, var(--val) 62%, #000); transition: width .4s; }
 .over .track i { background: var(--val); }
-.cats { display: flex; justify-content: center; gap: 22px; font-size: 16px; white-space: nowrap; }
-.dear { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 12px; font-size: 15px; }
-.dear span { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 7px; align-items: center; line-height: 1.15; }
-.dear img { grid-row: 1 / 3; max-height: 30px; object-fit: contain; }
-.dear em { overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-.dear .noicon { display: none; }
-.dear span:has(.noicon) { grid-template-columns: minmax(0, 1fr); }
+.cats { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 22px; font-size: 16px; white-space: nowrap; }
+.dear { display: grid; gap: 2px; font-size: 16px; }
+.dear span { display: flex; gap: 9px; align-items: center; min-height: 26px; line-height: 1.15; }
+.dear img { width: 26px; height: 26px; object-fit: contain; }
+/* A long name takes a second line; it is never cut. */
+.dear em { flex: 1; min-width: 0; font-style: normal; }
+.dear b { white-space: nowrap; }
+.dear .noicon { width: 26px; visibility: hidden; }
 
 .feed { position: absolute; left: 0; right: 0; top: var(--below, 90px); display: flex; flex-direction: column; gap: 2px; align-items: center; }
 .feed div, .move {
   background: linear-gradient(90deg, transparent, rgba(5, 2, 2, .78) 25%, rgba(5, 2, 2, .78) 75%, transparent);
 }
 .feed div {
-  display: flex; gap: 8px; align-items: center; height: 34px; padding: 2px 44px; white-space: nowrap;
+  display: flex; gap: 8px; align-items: center; max-width: 100%; min-height: 34px; padding: 2px 44px; line-height: 1.15;
   transition: opacity .8s; animation: drop .5s cubic-bezier(.2, .9, .25, 1);
 }
-.feed i { font-style: normal; color: var(--val); }
+.feed i { font-style: normal; white-space: nowrap; color: var(--val); }
 .feed .n1 { opacity: .85; }
 .feed .n2 { opacity: .65; }
 .feed .old { opacity: 0; }
@@ -82,3 +85,20 @@
 }
 @keyframes dear { 20% { filter: brightness(1.5) drop-shadow(0 0 12px rgba(var(--glow), 1)); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* The count of kills, a window of its own. */
+.kills {
+  position: absolute; inset: 0; width: 100%; height: 100%; padding: 8px 24px 10px; border-spacing: 0;
+  background: linear-gradient(90deg, transparent, rgba(8, 3, 3, .86) 20px calc(100% - 20px), transparent);
+  font-variant-numeric: tabular-nums; line-height: 1.1;
+}
+.kills th { font-weight: 400; text-align: left; }
+.kills td, .kills thead th + th { width: 68px; text-align: right; }
+.kills thead th { font-size: 14px; color: #cdb5a8; }
+.kills thead th:first-child { font: 20px/1 var(--display); color: var(--tx); }
+.kills tfoot th, .kills tfoot td { padding-top: 3px; border-top: 1px solid color-mix(in srgb, var(--rim) 60%, transparent); }
+.kills tfoot td { color: var(--val); }
+.kills .r-normal { color: #e6e0d6; }
+.kills .r-magic { color: #9a9aff; }
+.kills .r-rare { color: #ffff77; }
+.kills .r-unique { color: #e08a4c; }

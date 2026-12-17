@@ -6,6 +6,7 @@ mod commands;
 mod desk;
 mod frameless;
 mod game_window;
+mod offers;
 mod overlay;
 mod settings;
 mod shape;
@@ -284,6 +285,8 @@ fn main() {
             app.manage(Shared::open());
             open_window(app.handle())?;
             overlay::open(app.handle())?;
+            let handle = app.handle().clone();
+            std::thread::spawn(move || offers::keep(&handle));
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 reshape(&handle);

@@ -11,7 +11,7 @@ export const gain = (chaos: number | null, divine: number | null) =>
   chaos === null ? `<span class="none"${tip(UNKNOWN)}>–</span>` : `<span class="${chaos < 0 ? "down" : "up"}">${signed(chaos, divine)}</span>`;
 
 export const UNKNOWN = "The cost is written down for maps you open yourself, with version 0.3.0 of the mod or newer";
-export const COST = "Scarabs, fragments and whatever else went into the map device, and the currency used on the maps, at the prices of that time. Maps themselves have no price on the exchange, so they are left out";
+export const COST = "Scarabs, fragments and whatever else went into the map device, and the currency used on the maps, at the prices of that time";
 export const PROFIT = "The value of the loot without the cost of the maps";
 
 const average = (values: readonly number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);

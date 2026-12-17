@@ -1,10 +1,11 @@
 import type { Category, Drop, MapView, SessionView } from "../api";
 import { columns, growth, pinsOf, shares, timeline } from "../charts";
 import { badge, painting } from "../dom";
-import { clock, duration, esc, money, percent, plural, time } from "../format";
+import { clock, count, duration, esc, money, percent, plural, time } from "../format";
 import {
   button, CATEGORIES, categoryLabel, type Column, empty, head, itemName, merged, PAGE, part, resort, search, type Sort, splitOf, strip, table, tabs, tip, toggle, value,
 } from "../kit";
+import { killed } from "../kills-view";
 import type { App, Page } from "../page";
 import { costList, gain, kindOfMap, profitOf, spentOn, UNKNOWN } from "../profit";
 import { done, numbersOf, perMap, startedText, stats, ticking } from "../sessions";
@@ -50,7 +51,10 @@ export class SessionDetail {
     const line = m
       ? `<b>${ticking(m.seconds, m.live)}</b> in map, <b>${plural(n, "item")}</b>, <b class="worth">${money(m.chaos, s.divine)}</b>${m.cost ? `, <b>${gain(profitOf(m), s.divine)}</b> after its cost` : ""}${m.chaos !== null && perMap(numbersOf(s)) && s.maps.length > 1 ? against(m.chaos, perMap(numbersOf(s))!) : ""}`
       : "Everything from this session";
-    return `<header class="dethead">${m ? painting(m.name) : ""}<div><h2>${m ? esc(m.name) : "All maps"}</h2><p>${line}</p></div>${tabs("view", this.view, [["loot", "Loot"], ["cost", m ? "Map and cost" : "Cost"], ["charts", "Charts"]], "What to show")}</header>`;
+    const tally = (m ?? s).tally;
+    const [normal, magic, rare, boss] = tally?.kills ?? [];
+    const counted = tally ? `. <b${tip(`Normal ${count(normal!)}\nMagic ${count(magic!)}\nRare ${count(rare!)}\nBoss ${count(boss!)}`)}>${plural(killed(tally), "monster")}</b> killed, <b>${count(tally.gold)}</b> gold` : "";
+    return `<header class="dethead">${m ? painting(m.name) : ""}<div><h2>${m ? esc(m.name) : "All maps"}</h2><p>${line}${counted}</p></div>${tabs("view", this.view, [["loot", "Loot"], ["cost", m ? "Map and cost" : "Cost"], ["charts", "Charts"]], "What to show")}</header>`;
   }
 
   private loot(s: SessionView, maps: readonly MapView[]): string {

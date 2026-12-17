@@ -8,13 +8,13 @@ using GameServer.Core.Trade;
 using GameServer.Modding;
 
 /// <summary>
-/// Vaalforged Tracker: writes map visits, what maps cost, picked-up items and what lies in an opened stash to data/mods/vaalforged-tracker/, for the program of the
+/// Vaalforged Tracker: writes map visits, what maps cost, picked-up items, kills, gold and what lies in an opened stash to data/mods/vaalforged-tracker/, for the program of the
 /// same name. It only listens: no hook answers for the game, and a fault here never reaches it.
 /// </summary>
 public sealed class TrackerMod : IMod, IDisposable
 {
     const long AliveEveryMs = 30_000, OpensWithinMs = 10_000;
-    static readonly TimeSpan Beat = TimeSpan.FromSeconds(5), Look = TimeSpan.FromSeconds(2);
+    static readonly TimeSpan Beat = TimeSpan.FromSeconds(5), Look = TimeSpan.FromSeconds(2), Count = TimeSpan.FromSeconds(1);
 
     sealed class GroundOf(Player player) : IGround<WorldItemObject>
     {
@@ -37,11 +37,13 @@ public sealed class TrackerMod : IMod, IDisposable
     readonly HashSet<Type> _faults = [];
     IModContext? _mod;
     EventLog? _events;
-    Timer? _beat, _look;
+    Timer? _beat, _look, _count;
     StashFile? _stash;
     /// <summary>Players with their stash open, and whether it was read since they opened it.</summary>
     readonly ConcurrentDictionary<Player, bool> _looking = [];
     readonly Lock _reading = new();
+    /// <summary>The kills and gold of each player in an area.</summary>
+    readonly ConcurrentDictionary<Player, Tally> _tallies = [];
 
     public void Load(IModContext mod)
     {
@@ -62,10 +64,13 @@ public sealed class TrackerMod : IMod, IDisposable
         });
         GameEvents.CurrencyCrafted.Add(id, craft => Safely(() => Crafted(craft)));
         GameEvents.MapOpening.Add(id, request => { if (!request.Campaign) _benches.GetOrCreateValue(request.Player).Opening = (request, Now); });
+        // Minions', totems' and traps' kills are the player's, too. This runs inside the kill, so it only counts.
+        GameEvents.Kill.Add(id, kill => { if (_tallies.TryGetValue(kill.Player, out var tally)) tally.Killed((int)kill.Monster.Rarity); });
         // A player who stands still sends nothing the mod would hear of, so the signs of life have a clock of their own.
         _beat = new(_ => Safely(() => _presence.Beat(Now, player => player.Closed, player => Write(player, TrackerKind.Alive))), null, Beat, Beat);
         // Reading a large stash takes a moment, so it is done here and not while the game waits for an answer.
         _look = new(_ => Safely(LookIntoStashes), null, Look, Look);
+        _count = new(_ => Safely(CountUp), null, Count, Count);
         Say($"writing to data/mods/{id}/");
     }
 
@@ -85,11 +90,15 @@ public sealed class TrackerMod : IMod, IDisposable
     {
         int level = LevelOf(player);
         _presence.Enter(player, Now, () => Write(player, TrackerKind.Enter, level: level));
+        var tally = new Tally(GoldOf(player));
+        _tallies[player] = tally;
+        Tell(player, tally);
     }
 
     void Leaving(Player player, string why)
     {
         Settle(player, leaving: true);
+        if (_tallies.TryRemove(player, out var tally)) Tell(player, tally, last: true);
         _presence.Leave(player, () => Write(player, TrackerKind.Leave, why: why));
     }
 
@@ -106,9 +115,28 @@ public sealed class TrackerMod : IMod, IDisposable
         if (_benches.TryGetValue(player, out var bench) && (bench.Opening is not null || !bench.Crafts.IsEmpty)) Safely(() => WorkedOn(player, bench));
         if (player.StashOpen && !_looking.ContainsKey(player)) _looking.TryAdd(player, false);
         // Messages also come while an area loads, before PlayerEntered, and after the player left it.
-        if (player.Connection.PlayerSent && !player.LeavingArea && !player.Closed) _presence.Seen(player, Now);
+        if (player.Connection.PlayerSent && !player.LeavingArea && !player.Closed)
+        {
+            _presence.Seen(player, Now);
+            // The mod was loaded while the player was already in the area.
+            if (!_tallies.ContainsKey(player)) Safely(() => _tallies.TryAdd(player, new(GoldOf(player))));
+        }
         return Task.CompletedTask;
     }
+
+    void CountUp()
+    {
+        foreach (var (player, tally) in _tallies)
+        {
+            if (player.Closed) _tallies.TryRemove(player, out _);
+            else if (!player.LeavingArea) Safely(() => Tell(player, tally));
+        }
+    }
+
+    void Tell(Player player, Tally tally, bool last = false) =>
+        tally.Tell(GoldOf(player), info => _events?.Write(Line(player, TrackerKind.Tally) with { Tally = info }), last);
+
+    static long GoldOf(Player player) => Game.PersonalStashOf(player).Gold;
 
     void Crafted(CurrencyCraftedContext craft)
     {
@@ -178,11 +206,16 @@ public sealed class TrackerMod : IMod, IDisposable
             var item = ground.Item;
             if (Program.Items.ByHash(item.TypeHash) is not { } type) continue;
             Write(player, TrackerKind.Pickup, pickup: new(type.Id, type.Name, WordOf(item), count, RarityOf(item), item.ItemLevel, item.Identified,
-                PricesFor(player)));
+                PricesFor(player), IsFoulborn(item)));
         }
     }
 
-    static uint? WordOf(Item item) => item is { Rarity: ItemRarity.Unique, Identified: true, NameWords: [var first, ..] } ? first : null;
+    /// <summary>Also before it is identified: the program needs the name to find the price.</summary>
+    static uint? WordOf(Item item) => item is { Rarity: ItemRarity.Unique, NameWords: [var first, ..] } ? first : null;
+
+    static bool IsFoulborn(Item item) => item.Rarity == ItemRarity.Unique
+        && item.Mods.Any(m => Program.Items.Mods.ByHash(m.Hash)?.Id.StartsWith("MutatedUnique", StringComparison.Ordinal) == true);
+
     static string RarityOf(Item item) => item.Rarity.ToString().ToLowerInvariant();
 
     void LookIntoStashes()
@@ -226,7 +259,7 @@ public sealed class TrackerMod : IMod, IDisposable
             foreach (var held in stash.Inventory(r.Index).Items)
             {
                 if (Program.Items.ByHash(held.Item.TypeHash) is not { } type) continue;
-                tab.Add(new(type.Id, type.Name, WordOf(held.Item), RarityOf(held.Item), held.Item.Identified), held.Item.StackSize);
+                tab.Add(new(type.Id, type.Name, WordOf(held.Item), RarityOf(held.Item), held.Item.Identified, IsFoulborn(held.Item)), held.Item.StackSize);
             }
         }
         return [.. tabs.Values];
@@ -271,6 +304,8 @@ public sealed class TrackerMod : IMod, IDisposable
     {
         _beat?.Dispose();
         _look?.Dispose();
+        _count?.Dispose();
+        _tallies.Clear();
         _looking.Clear();
         _events?.Dispose();
     }
