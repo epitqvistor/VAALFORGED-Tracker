@@ -1,0 +1,43 @@
+#ov { position: absolute; inset: 0; text-shadow: 0 1px 3px #000; }
+.ov {
+  position: absolute; left: 20px; right: 20px; top: 4px; height: 74px; isolation: isolate;
+  display: grid; grid-template-columns: 1fr 74px 1fr; gap: 18px; align-items: center;
+}
+.ov::before { content: ""; position: absolute; inset: -4px -6px; z-index: -1; background: var(--plate) center / 100% 100%; }
+.ov .t, .ov .v { font: 30px/1 Fontin, "Palatino Linotype", serif; }
+.ov .t { text-align: right; }
+.ov .t small { display: block; margin-top: 3px; font-size: 15px; color: #d8cabd; }
+.ov .t .count { font-size: 26px; }
+.ov .v { display: flex; gap: 6px; align-items: center; color: var(--val); }
+.ov .v img { width: 32px; }
+.med {
+  position: relative; display: grid; place-items: center; overflow: hidden; width: 74px; height: 74px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, var(--mid), #000 78%); box-shadow: 0 6px 16px #000;
+}
+.med::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--rim), inset 0 3px 1px 3px rgba(255, 220, 170, .25);
+}
+.med .rune { width: 100%; transform: scale(1.4); }
+.med .norune { width: 70%; color: var(--rim); }
+.feed { position: absolute; left: 0; right: 0; top: 90px; display: flex; flex-direction: column; gap: 2px; align-items: center; }
+.feed div, .move {
+  display: flex; gap: 8px; align-items: center; height: 34px; padding: 2px 44px; font-size: 17px; white-space: nowrap;
+  background: linear-gradient(90deg, transparent, rgba(5, 2, 2, .78) 25%, rgba(5, 2, 2, .78) 75%, transparent);
+  transition: opacity .8s; animation: drop .5s cubic-bezier(.2, .9, .25, 1);
+}
+.feed i { font-style: normal; color: var(--val); }
+.feed .n1 { opacity: .85; }
+.feed .n2 { opacity: .65; }
+.feed .old { opacity: 0; }
+.feed .noicon { display: none; }
+.hit .med::after { animation: hit .9s ease-out; }
+.still * { animation: none !important; transition: none !important; }
+.move { position: absolute; left: 50%; top: 92px; translate: -50%; animation: none; }
+.move button { margin-left: 8px; color: var(--val); border-bottom: 1px solid currentColor; }
+.moving #ov { cursor: move; background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1px var(--rimhi); }
+@keyframes drop { from { opacity: 0; transform: translateY(-22px) scale(1.12); } }
+@keyframes hit {
+  25% { box-shadow: inset 0 0 0 2px #000, inset 0 0 0 5px #fff0cf, inset 0 0 30px rgba(var(--glow), 1); }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

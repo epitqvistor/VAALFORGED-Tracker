@@ -1,0 +1,11 @@
+//! What the tracker knows, without windows: reads the mod's events, sorts them into maps and sessions, prices the
+//! loot and keeps the history.
+
+pub mod engine;
+pub mod events;
+pub mod gamedata;
+pub mod prices;
+pub mod reader;
+pub mod rules;
+pub mod store;
+pub mod views;

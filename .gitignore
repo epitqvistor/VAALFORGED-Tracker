@@ -1,0 +1,12 @@
+bin/
+obj/
+target/
+node_modules/
+dist/
+out/
+.superpowers/
+*.png
+*.dds
+*.ttf
+!app/src-tauri/icons/*
+gen/

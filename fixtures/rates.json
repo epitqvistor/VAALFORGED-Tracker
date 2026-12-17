@@ -1,0 +1,81 @@
+{
+ "sourceHour": 1797469200,
+ "current": "Allflame",
+ "hours": 168,
+ "leagues": {
+  "Standard": {
+   "Metadata/Items/Currency/CurrencyRerollRare": {
+    "chaos": 1,
+    "volume": 100
+   },
+   "Metadata/Items/Currency/CurrencyModValues": {
+    "chaos": 200,
+    "volume": 100,
+    "history": [
+     [
+      499294,
+      190
+     ],
+     [
+      499296,
+      198
+     ]
+    ]
+   },
+   "Metadata/Items/Currency/CurrencyRerollSocketLinks": {
+    "chaos": 0.1,
+    "volume": 100,
+    "history": [
+     [
+      499296,
+      0.1
+     ]
+    ]
+   },
+   "Metadata/Items/Currency/CurrencyDuplicate": {
+    "chaos": 90000,
+    "volume": 100,
+    "history": [
+     [
+      499296,
+      90000
+     ]
+    ]
+   }
+  },
+  "Allflame": {
+   "Metadata/Items/Currency/CurrencyRerollRare": {
+    "chaos": 1,
+    "volume": 100
+   },
+   "Metadata/Items/Currency/CurrencyModValues": {
+    "chaos": 368.4,
+    "volume": 100,
+    "history": [
+     [
+      499294,
+      350
+     ],
+     [
+      499296,
+      366
+     ]
+    ]
+   },
+   "Metadata/Items/Currency/CurrencyRerollSocketLinks": {
+    "chaos": 0.08,
+    "volume": 100,
+    "history": [
+     [
+      499296,
+      0.09
+     ]
+    ]
+   },
+   "Metadata/Items/Currency/CurrencyAddModToRare": {
+    "chaos": 12.5,
+    "volume": 100
+   }
+  }
+ }
+}

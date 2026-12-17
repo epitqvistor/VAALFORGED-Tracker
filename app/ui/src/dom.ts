@@ -1,0 +1,101 @@
+import { esc } from "./format";
+
+export const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document): T => {
+  const found = root.querySelector<T>(selector);
+  if (!found) throw new Error(`no ${selector}`);
+  return found;
+};
+
+/** Makes `el` hold `html`, keeping every element that is still there, so hover, focus and scroll survive. */
+export function morph(el: Element, html: string): void {
+  const wanted = document.createElement("template");
+  wanted.innerHTML = html;
+  children(el, wanted.content);
+}
+
+const key = (n: Node) => (n instanceof Element ? n.getAttribute("data-k") : null);
+
+function children(parent: Node, wanted: Node): void {
+  const keyed = new Map<string, Node>();
+  for (const n of parent.childNodes) {
+    const k = key(n);
+    if (k !== null) keyed.set(k, n);
+  }
+  let at = parent.firstChild;
+  for (const want of [...wanted.childNodes]) {
+    const k = key(want);
+    let have: Node | null = k === null ? at : (keyed.get(k) ?? null);
+    if (have && (have.nodeName !== want.nodeName || key(have) !== k)) have = null;
+    if (!have) {
+      parent.insertBefore(want, at);
+      continue;
+    }
+    if (have === at) at = at.nextSibling;
+    else parent.insertBefore(have, at);
+    if (have instanceof Element && want instanceof Element) {
+      attributes(have, want);
+      children(have, want);
+    } else if (have.nodeValue !== want.nodeValue) have.nodeValue = want.nodeValue;
+  }
+  while (at) {
+    const next = at.nextSibling;
+    at.parentNode?.removeChild(at);
+    at = next;
+  }
+}
+
+function attributes(have: Element, want: Element): void {
+  for (const { name } of [...have.attributes]) if (!want.hasAttribute(name)) have.removeAttribute(name);
+  for (const { name, value } of want.attributes) if (have.getAttribute(name) !== value) have.setAttribute(name, value);
+}
+
+/** Pictures the game does not have. */
+const missing = new Set<string>();
+
+export const artUrl = (key: string) => `http://art.localhost/${encodeURI(key)}`;
+
+/** Waits until the window's own pictures are there, so it never shows half a frame; gives up after a few seconds. */
+export async function preload(theme: string): Promise<void> {
+  const ui = ["corner-tl", "corner-tr", "side-l", "side-r", "top", "jewel", "crest-top", "crest-bottom", "plate"];
+  const keys = [`painting/${theme}`, ...ui.map((piece) => `ui/${theme}/${piece}`)];
+  const loads = keys.map((key) => {
+    const img = new Image();
+    img.src = `http://art.localhost/${key}`; // the very address base.css uses
+    return img.decode().catch(() => {});
+  });
+  await Promise.race([Promise.all(loads), new Promise((done) => setTimeout(done, 8000))]);
+}
+
+/** An item's picture; its name stands in when there is none. */
+export function icon(item: { icon: string | null; name: string }, width?: number): string {
+  const name = esc(item.name);
+  if (!item.icon || missing.has(artUrl(`icon/${item.icon}`))) return `<span class="noicon" title="${name}">${name}</span>`;
+  const style = width ? ` style="width:${width}px"` : "";
+  return `<img src="${esc(artUrl(`icon/${item.icon}`))}" alt="${name}" title="${name}"${style} draggable="false">`;
+}
+
+export const orb = (kind: "div" | "c") =>
+  icon({
+    icon: `Art/2DItems/Currency/${kind === "div" ? "CurrencyModValues" : "CurrencyRerollRare"}.dds`,
+    name: kind === "div" ? "Divine Orb" : "Chaos Orb",
+  });
+
+const BLANK_RUNE = `<svg class="norune" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 20 58 40 40 60 22 40Z" fill="none" stroke="currentColor" stroke-width="3"/></svg>`;
+
+export const rune = (path: string | null) =>
+  path && !missing.has(artUrl(`rune/${path}`)) ? `<img class="rune" src="${esc(artUrl(`rune/${path}`))}" alt="" draggable="false">` : BLANK_RUNE;
+
+/** A missing picture gives way to a name or a plain sign. */
+export function watchMissingPictures(): void {
+  document.addEventListener(
+    "error",
+    (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      missing.add(img.src);
+      if (img.classList.contains("rune")) img.outerHTML = BLANK_RUNE;
+      else img.replaceWith(Object.assign(document.createElement("span"), { className: "noicon", title: img.alt, textContent: img.alt }));
+    },
+    true,
+  );
+}

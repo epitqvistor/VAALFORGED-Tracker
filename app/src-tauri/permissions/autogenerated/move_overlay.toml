@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-move-overlay"
+description = "Enables the move_overlay command without any pre-configured scope."
+commands.allow = ["move_overlay"]
+
+[[permission]]
+identifier = "deny-move-overlay"
+description = "Denies the move_overlay command without any pre-configured scope."
+commands.deny = ["move_overlay"]

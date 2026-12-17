@@ -1,0 +1,60 @@
+<Project>
+  <!--
+    Build of the project mods under mods/ of this repository (mirrors LocalExile-Mods' mods/Directory.Build.props,
+    references/LocalExile-Mods/mods/Directory.Build.props, so a mod folder moves into LocalExile-Mods unchanged).
+
+    Layout of a mod: <anything>/<id>/Server/<id>.csproj  (+ optional <id>/Client/ for the LECE half).
+    It compiles against a LocalExile source checkout pinned to the release players run:
+      LocalExileRoot  -p:LocalExileRoot=<checkout>  (CI: LocalExile v0.7.3-beta); inside the Vaalytics workspace
+                      (a VAALYTICS_WORKSPACE marker above) it defaults to <workspace>/build/LocalExile/
+    and writes the server half to:
+      DeployRoot set  ->  <DeployRoot>/Mods/Binaries/<id>/     (a LocalExile install or checkout: the Gateway hot-reloads it)
+      otherwise       ->  <repo>/out/Mods/Binaries/<id>/
+    e.g.  dotnet build mods/vaalforged-tracker/Server -p:LocalExileRoot=..\LocalExile
+  -->
+  <PropertyGroup>
+    <RepoRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</RepoRoot>
+    <_VaalyticsWorkspace>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildThisFileDirectory)', 'VAALYTICS_WORKSPACE'))</_VaalyticsWorkspace>
+    <VaalyticsRoot Condition="'$(_VaalyticsWorkspace)' != ''">$([MSBuild]::EnsureTrailingSlash('$(_VaalyticsWorkspace)'))</VaalyticsRoot>
+    <LocalExileRoot Condition="'$(LocalExileRoot)' == '' and '$(VaalyticsRoot)' != ''">$(VaalyticsRoot)build\LocalExile\</LocalExileRoot>
+    <LocalExileDir>$([MSBuild]::EnsureTrailingSlash('$(LocalExileRoot)'))</LocalExileDir>
+    <_ProjectFolderName>$([System.IO.Path]::GetFileName($([System.IO.Path]::TrimEndingDirectorySeparator('$(MSBuildProjectDirectory)'))))</_ProjectFolderName>
+    <_IsServerSubdir Condition="'$(_ProjectFolderName)' == 'Server'">true</_IsServerSubdir>
+    <ModRootDir Condition="'$(_IsServerSubdir)' == 'true'">$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)\..'))</ModRootDir>
+    <ModRootDir Condition="'$(_IsServerSubdir)' != 'true'">$([MSBuild]::EnsureTrailingSlash('$(MSBuildProjectDirectory)'))</ModRootDir>
+    <ModId>$(MSBuildProjectName.ToLowerInvariant())</ModId>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>$(ModId)</AssemblyName>
+    <OutputPath Condition="'$(DeployRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(DeployRoot)'))Mods\Binaries\$(ModId)\</OutputPath>
+    <OutputPath Condition="'$(DeployRoot)' == ''">$(RepoRoot)out\Mods\Binaries\$(ModId)\</OutputPath>
+    <OutputPath Condition="'$(ModReleaseOutput)' != ''">$(ModReleaseOutput)</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Client\**;Leagues\**;sql\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(LocalExileDir)src\GameServer.Modding\GameServer.Modding.csproj" Private="false" />
+    <ProjectReference Include="$(LocalExileDir)src\GameServer.Gateway\GameServer.Gateway.csproj" Private="false" />
+    <ProjectReference Include="$(LocalExileDir)src\GameServer.Core\GameServer.Core.csproj" Private="false" />
+    <ProjectReference Include="$(LocalExileDir)Modules\Core\Game\Game.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(_IsServerSubdir)' == 'true'">
+    <Compile Include="$(ModRootDir)*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <None Include="$(ModRootDir)mod.json" Link="mod.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ModRootDir)settings.json" Link="settings.json" Condition="Exists('$(ModRootDir)settings.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(ModRootDir)icon.png" Link="icon.png" Condition="Exists('$(ModRootDir)icon.png')" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(ModRootDir)Leagues\**" Exclude="$(ModRootDir)Leagues\*\Binaries\**" Link="Leagues\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(ModRootDir)sql\**" Link="sql\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="VaalyticsCheckLocalExile" BeforeTargets="ResolveProjectReferences">
+    <Error Condition="!Exists('$(LocalExileDir)src\GameServer.Modding\GameServer.Modding.csproj')"
+           Text="LocalExile sources not found at '$(LocalExileDir)'. Pass -p:LocalExileRoot=&lt;LocalExile v0.7.3-beta checkout&gt; (in the Vaalytics workspace run tools/utilities/setup-build.ps1)." />
+  </Target>
+</Project>

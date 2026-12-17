@@ -1,0 +1,29 @@
+[
+  {
+    "bars": [
+      372.35999999999996,
+      12.5,
+      2.0,
+      0.4,
+      0.0,
+      0.0
+    ],
+    "best": {
+      "at": 130,
+      "base": "Metadata/Items/Currency/CurrencyModValues",
+      "chaos": 368.4,
+      "count": 1,
+      "icon": "Art/2DItems/Currency/CurrencyModValues.dds",
+      "name": "Divine Orb",
+      "t": 1797469374000
+    },
+    "chaos": 387.25999999999993,
+    "divine": 368.4,
+    "id": 1,
+    "maps": 6,
+    "name": null,
+    "perHour": null,
+    "seconds": 584,
+    "started": 1797469244000
+  }
+]

@@ -1,0 +1,294 @@
+use super::*;
+use crate::gamedata::fixture;
+use rusqlite::{Connection, types::Value};
+use std::fs;
+use std::io::Write;
+
+const EVENING: &str = include_str!("../../../../fixtures/events/evening.jsonl");
+const RATES: &str = include_str!("../../../../fixtures/rates.json");
+pub(crate) const DAY1: &str = "events-2026-12-17.jsonl";
+const DAY2: &str = "events-2026-12-18.jsonl";
+pub(crate) const START: i64 = 1_797_469_200_000;
+const END: i64 = START + 40 * 60_000;
+
+/// A tracker with folders of its own.
+pub(crate) struct Desk(tempfile::TempDir);
+
+impl Desk {
+    pub fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("events")).unwrap();
+        fs::write(dir.path().join("rates.json"), RATES).unwrap();
+        fixture::write(&dir.path().join("client.db"));
+        Self(dir)
+    }
+
+    pub fn engine(&self) -> Engine {
+        let dir = self.0.path();
+        let data = GameData::open(&dir.join("client.db")).unwrap();
+        Engine::open(&dir.join("history.db"), &dir.join("events"), Prices::new(dir.join("rates.json")), data).unwrap()
+    }
+
+    fn db(&self) -> Connection {
+        Connection::open(self.0.path().join("history.db")).unwrap()
+    }
+
+    pub fn write(&self, file: &str, text: &str) {
+        let path = self.0.path().join("events").join(file);
+        fs::OpenOptions::new().create(true).append(true).open(path).unwrap().write_all(text.as_bytes()).unwrap();
+    }
+
+    fn rows(&self, sql: &str) -> Vec<Vec<Value>> {
+        let db = self.db();
+        let mut q = db.prepare(sql).unwrap();
+        let n = q.column_count();
+        q.query_map([], |r| (0..n).map(|i| r.get(i)).collect()).unwrap().collect::<Result<_, _>>().unwrap()
+    }
+
+    /// Everything that was found out, without the read position.
+    fn dump(&self) -> String {
+        ["sessions", "runs", "visits", "pickups"]
+            .map(|t| format!("{t}\n{:#?}", self.rows(&format!("select * from {t} order by id"))))
+            .join("\n")
+    }
+
+    fn count(&self, table: &str) -> i64 {
+        self.db().query_row(&format!("select count(*) from {table}"), [], |r| r.get(0)).unwrap()
+    }
+}
+
+pub(crate) fn played_live() -> Desk {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    for line in EVENING.split_inclusive('\n') {
+        desk.write(DAY1, line);
+        e.poll().unwrap();
+    }
+    drop(e);
+    desk
+}
+
+#[test]
+fn an_evening_is_stored() {
+    let desk = played_live();
+    assert_eq!((desk.count("sessions"), desk.count("runs"), desk.count("pickups")), (1, 6, 9));
+    assert_eq!(desk.count("visits"), 9, "two maps were interrupted, one of them by an arena");
+    assert_eq!(desk.rows("select * from visits where left is null or left < entered").len(), 0);
+}
+
+#[test]
+fn late_start_equals_live() {
+    let desk = Desk::new();
+    desk.write(DAY1, EVENING);
+    desk.engine().poll().unwrap();
+    assert_eq!(desk.dump(), played_live().dump());
+}
+
+#[test]
+fn midnight() {
+    let expected = played_live().dump();
+    for at in [5, 20] {
+        let desk = Desk::new();
+        let lines: Vec<&str> = EVENING.split_inclusive('\n').collect();
+        desk.write(DAY1, &lines[..at].concat());
+        let mut e = desk.engine();
+        e.poll().unwrap();
+        desk.write(DAY2, &lines[at..].concat());
+        e.poll().unwrap();
+        assert_eq!(desk.dump(), expected, "midnight after line {at}");
+    }
+}
+
+#[test]
+fn restart_anywhere_makes_no_duplicates() {
+    let expected = played_live().dump();
+    let lines: Vec<&str> = EVENING.split_inclusive('\n').collect();
+    for at in 1..lines.len() {
+        let desk = Desk::new();
+        desk.write(DAY1, &lines[..at].concat());
+        desk.engine().poll().unwrap();
+        desk.write(DAY1, &lines[at..].concat());
+        let mut e = desk.engine();
+        e.poll().unwrap();
+        assert!(e.poll().unwrap().is_empty());
+        assert_eq!(desk.dump(), expected, "stopped after line {at}");
+    }
+}
+
+#[test]
+fn a_failed_batch_leaves_cursor_and_rows_together() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    let lines: Vec<&str> = EVENING.split_inclusive('\n').collect();
+    desk.write(DAY1, &lines[..8].concat());
+    e.poll().unwrap();
+    let before = desk.dump();
+    desk.db()
+        .execute_batch("create trigger full before insert on pickups when new.name = 'Exalted Orb' begin select raise(abort, 'disk full'); end")
+        .unwrap();
+    desk.write(DAY1, &lines[8..].concat());
+    assert!(e.poll().is_err());
+    assert_eq!(desk.dump(), before);
+    desk.db().execute_batch("drop trigger full").unwrap();
+    e.poll().unwrap();
+    assert_eq!(desk.dump(), played_live().dump());
+}
+
+#[test]
+fn price_stays_after_the_file_changes() {
+    let desk = played_live();
+    let before = desk.dump();
+    fs::write(desk.0.path().join("rates.json"), RATES.replace("368.4", "900.5")).unwrap();
+    desk.engine().poll().unwrap();
+    assert_eq!(desk.dump(), before);
+    assert_eq!(
+        desk.rows("select chaos, divine from pickups where name = 'Divine Orb'"),
+        [[Value::Real(368.4), Value::Real(368.4)]]
+    );
+}
+
+#[test]
+fn names_of_items() {
+    let desk = played_live();
+    let name = |base: &str| desk.rows(&format!("select name, chaos from pickups where base = '{base}'")).remove(0);
+    assert_eq!(name("Metadata/Items/Belts/Belt3"), [Value::Text("Headhunter".into()), Value::Null]);
+    assert_eq!(name("Metadata/Items/Currency/Mods/some-mod/Orb"), [Value::Text("Vaalforged Orb".into()), Value::Null]);
+}
+
+#[test]
+fn loot_is_announced_with_its_price() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    desk.write(DAY1, EVENING);
+    let looted: Vec<(String, Option<f64>)> = e
+        .poll()
+        .unwrap()
+        .into_iter()
+        .filter_map(|u| match u {
+            Update::Looted { pickup, chaos, .. } => Some((pickup.name, chaos)),
+            Update::Changed => None,
+        })
+        .collect();
+    assert_eq!(looted[1], ("Chaos Orb".into(), Some(1.0)));
+    assert_eq!(looted[2], ("Divine Orb".into(), Some(368.4)));
+    assert_eq!(
+        e.last_line(),
+        Some(
+            START + serde_json::from_str::<serde_json::Value>(EVENING.lines().last().unwrap()).unwrap()["t"].as_i64().unwrap()
+                - START
+        )
+    );
+    drop(e);
+    assert!(desk.engine().last_line().is_some(), "known after a restart");
+}
+
+#[test]
+fn join_moves_maps_into_the_older_session() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    desk.write(DAY1, EVENING);
+    e.poll().unwrap();
+    let t = END + 9 * 3_600_000;
+    desk.write(DAY2, &format!("{{\"v\":1,\"e\":\"enter\",\"t\":{t},\"character\":\"Ash\",\"league\":\"Standard\",\"area\":\"MapWorldsDunes\",\"seed\":200}}\n"));
+    e.poll().unwrap();
+    assert_eq!(desk.rows("select asks_about from sessions where id = 2"), [[Value::Integer(1)]]);
+    e.answer(true).unwrap();
+    assert_eq!(desk.rows("select id, ended, asks_about from sessions"), [[Value::Integer(1), Value::Null, Value::Null]]);
+    assert_eq!(desk.rows("select distinct session from runs"), [[Value::Integer(1)]]);
+    e.end_session(t + 60_000).unwrap();
+    assert_eq!(desk.rows("select ended from sessions"), [[Value::Integer(t + 60_000)]]);
+}
+
+#[test]
+fn deleting_the_session_asked_about_closes_the_question() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    desk.write(DAY1, EVENING);
+    let t = END + 9 * 3_600_000;
+    desk.write(DAY2, &format!("{{\"v\":1,\"e\":\"enter\",\"t\":{t},\"character\":\"Ash\",\"league\":\"Standard\",\"area\":\"MapWorldsDunes\",\"seed\":200}}\n"));
+    e.poll().unwrap();
+    e.delete(1).unwrap();
+    e.answer(true).unwrap();
+    assert_eq!(desk.rows("select id, asks_about from sessions"), [[Value::Integer(2), Value::Null]]);
+    assert_eq!(desk.rows("select distinct session from runs"), [[Value::Integer(2)]]);
+}
+
+#[test]
+fn delete_removes_everything_below() {
+    let desk = played_live();
+    let mut e = desk.engine();
+    assert!(matches!(e.delete(1), Err(EngineError::Running)), "the running session cannot be deleted");
+    assert_eq!(desk.count("runs"), 6);
+    e.end_session(END).unwrap();
+    e.delete(1).unwrap();
+    assert_eq!(["sessions", "runs", "visits", "pickups"].map(|t| desk.count(t)), [0; 4]);
+}
+
+#[test]
+fn rename_trims_and_blank_goes_back_to_the_date() {
+    let desk = played_live();
+    let mut e = desk.engine();
+    e.rename(1, "  Strand farming ").unwrap();
+    assert_eq!(desk.rows("select name from sessions"), [[Value::Text("Strand farming".into())]]);
+    e.rename(1, "   ").unwrap();
+    assert_eq!(desk.rows("select name from sessions"), [[Value::Null]]);
+}
+
+#[test]
+fn start_and_end_by_hand() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    e.start_session(START).unwrap();
+    assert_eq!(desk.count("sessions"), 1);
+    e.end_session(START + 1000).unwrap();
+    assert_eq!(desk.count("sessions"), 0, "a session without maps is not kept");
+}
+
+#[test]
+fn loot_already_written_is_counted_before_the_session_ends() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    desk.write(DAY1, EVENING);
+    e.end_session(END).unwrap();
+    assert_eq!(desk.count("pickups"), 9);
+    assert_eq!(desk.rows("select ended from sessions"), [[Value::Integer(END)]]);
+}
+
+#[test]
+fn a_history_of_a_newer_version_is_refused() {
+    let desk = played_live();
+    desk.db().execute_batch("pragma user_version = 99").unwrap();
+    let dir = desk.0.path();
+    let data = GameData::open(&dir.join("client.db")).unwrap();
+    let opened = Engine::open(&dir.join("history.db"), &dir.join("events"), Prices::new(dir.join("rates.json")), data);
+    assert!(matches!(opened, Err(EngineError::Newer)));
+}
+
+#[test]
+fn another_localexile_folder_does_not_count_old_events_twice() {
+    let desk = played_live();
+    let before = desk.dump();
+    let other = desk.0.path().join("moved");
+    fs::create_dir(&other).unwrap();
+    // Another install: its file of the same day is shorter, and partly from before the last event seen.
+    let lines: Vec<&str> = EVENING.split_inclusive('\n').collect();
+    fs::write(other.join(DAY1), lines[..20].concat()).unwrap();
+    let open = |events: &Path| {
+        let dir = desk.0.path();
+        let data = GameData::open(&dir.join("client.db")).unwrap();
+        Engine::open(&dir.join("history.db"), events, Prices::new(dir.join("rates.json")), data).unwrap()
+    };
+    let mut e = open(&other);
+    e.poll().unwrap();
+    assert_eq!(desk.dump(), before);
+    let t = END;
+    let more = format!(
+        "{{\"v\":1,\"e\":\"enter\",\"t\":{t},\"character\":\"Ash\",\"league\":\"Standard\",\"area\":\"MapWorldsDunes\",\"seed\":200}}\n"
+    );
+    fs::OpenOptions::new().append(true).open(other.join(DAY1)).unwrap().write_all(more.as_bytes()).unwrap();
+    e.poll().unwrap();
+    assert_eq!(desk.count("runs"), 7, "new events count");
+    drop(e);
+    open(&desk.0.path().join("events")).poll().unwrap();
+    assert_eq!(desk.count("runs"), 7, "back in the first folder nothing is new");
+}

@@ -1,0 +1,132 @@
+# Checks, tests and builds the mod and the program on every pull request and on pushes to main. Its job, "build", is the
+# status check that the "Protect main" ruleset requires before a pull request can merge.
+# The mod compiles against the release players run, LocalExile v0.7.3-beta, checked out as source next to this repository.
+name: build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      LOCALEXILE_REF: v0.7.3-beta
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      # Waypoint's Browse panel lists the mods from mods.json, so every entry must match its mods/<id>/mod.json.
+      - name: Check mods.json and mod folders
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $problems = [System.Collections.Generic.List[string]]::new()
+          $index = Get-Content mods.json -Raw | ConvertFrom-Json
+          if ($index.version -ne 1) { $problems.Add('mods.json: version must be 1') }
+          $entries = @($index.mods)
+          $forbidden = '.dll', '.pdb', '.exe', '.zip', '.nupkg', '.so', '.dylib', '.msi', '.bat', '.cmd', '.ps1', '.sh'
+          $folders = @(Get-ChildItem mods -Directory)
+          foreach ($folder in $folders) {
+            $id = $folder.Name
+            $where = "mods/$id"
+            if ($id -cnotmatch '^[a-z0-9][a-z0-9_.-]{0,127}$') { $problems.Add("${where}: the folder name is the mod's id, in lower case"); continue }
+            $manifestPath = Join-Path $folder.FullName 'mod.json'
+            if (-not (Test-Path $manifestPath)) { $problems.Add("${where}: mod.json is missing"); continue }
+            if (-not (Test-Path (Join-Path $folder.FullName 'README.md'))) { $problems.Add("${where}: README.md is missing") }
+            $mod = Get-Content $manifestPath -Raw | ConvertFrom-Json
+            if ($mod.id -cne $id) { $problems.Add("${where}/mod.json: id is not the folder's name") }
+            if ($mod.version -notmatch '^\d+\.\d+\.\d+$') { $problems.Add("${where}/mod.json: version is not <major>.<minor>.<patch>") }
+            if (-not $mod.author) { $problems.Add("${where}/mod.json: author is missing") }
+            elseif ($mod.author -imatch '^(Claude|ChatGPT|GPT-?4|GPT-?5|Gemini|Copilot|OpenAI|Anthropic|LocalExile)$') { $problems.Add("${where}/mod.json: author must be the human author") }
+            if (@($mod.compatibleClientVersions).Count -lt 1) { $problems.Add("${where}/mod.json: compatibleClientVersions needs at least one LocalExile version") }
+
+            $files = @(Get-ChildItem $folder.FullName -Recurse -File | Where-Object {
+              $rel = $_.FullName.Substring($folder.FullName.Length + 1)
+              -not (($rel -split '[/\\]') | Where-Object { $_ -cin 'bin', 'obj' })
+            })
+            $bad = @($files | Where-Object { $forbidden -contains $_.Extension.ToLowerInvariant() })
+            if ($bad.Count) { $problems.Add("${where}: binaries or scripts must not be committed ($($bad.Name -join ', '))") }
+            $size = ($files | Measure-Object Length -Sum).Sum
+            if ($size -gt 50MB) { $problems.Add("${where}: folder is larger than 50 MB") }
+            $icon = Join-Path $folder.FullName 'icon.png'
+            if ((Test-Path $icon) -and (Get-Item $icon).Length -gt 1MB) { $problems.Add("${where}/icon.png: larger than 1 MB") }
+
+            $entry = $entries | Where-Object id -ceq $id
+            if (-not $entry) { $problems.Add("mods.json has no entry for $id"); continue }
+            # Waypoint skips an entry whose path is not exactly mods/<id>.
+            if ($entry.path -cne "mods/$id") { $problems.Add("mods.json ${id}: path must be mods/$id") }
+            foreach ($field in 'name', 'description', 'author', 'version', 'kind') {
+              if ($entry.$field -cne $mod.$field) { $problems.Add("mods.json ${id}: $field '$($entry.$field)' differs from mod.json '$($mod.$field)'") }
+            }
+            if ((@($entry.compatibleClientVersions) -join ',') -cne (@($mod.compatibleClientVersions) -join ',')) { $problems.Add("mods.json ${id}: compatibleClientVersions differ from mod.json") }
+            if ((@($entry.depends) -join ',') -cne (@($mod.depends) -join ',')) { $problems.Add("mods.json ${id}: depends differ from mod.json") }
+          }
+          foreach ($entry in $entries) {
+            if (-not ($folders | Where-Object Name -ceq $entry.id)) { $problems.Add("mods.json lists $($entry.id), but mods/$($entry.id) does not exist") }
+          }
+          if ($problems.Count) { $problems | ForEach-Object { Write-Host "error: $_" }; exit 1 }
+          Write-Host "mods.json matches $($folders.Count) mod folder(s)."
+
+      # Warnings are errors, so a newer SDK's new analyzer rules can fail the build: pin the SDK.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+
+      - name: Use that SDK
+        shell: pwsh
+        run: |
+          Set-Content global.json '{ "sdk": { "version": "10.0.404", "rollForward": "disable" } }'
+
+      - name: Check out LocalExile ${{ env.LOCALEXILE_REF }}
+        uses: actions/checkout@v4
+        with:
+          repository: LocalExile/LocalExile
+          ref: ${{ env.LOCALEXILE_REF }}
+          path: localexile
+
+      - name: Build the mod
+        shell: pwsh
+        run: dotnet build mods/vaalforged-tracker/Server -c Release -p:LocalExileRoot="${{ github.workspace }}\localexile"
+
+      - name: Test the mod
+        run: dotnet test tests/Tracker.Tests
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Test and build the program's pages
+        working-directory: app
+        shell: pwsh
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm test
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm run build
+
+      - name: Use Rust 1.100
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component clippy,rustfmt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          rustup default 1.100.0
+
+      # Tests against a real client are marked ignored; they need an installed game.
+      - name: Test the program
+        working-directory: app
+        shell: pwsh
+        run: |
+          cargo fmt --all --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cargo test --workspace --locked

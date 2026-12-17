@@ -1,0 +1,55 @@
+{"v":1,"e":"enter","t":1797469202000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"level":1}
+{"v":1,"e":"alive","t":1797469232000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1}
+{"v":1,"e":"leave","t":1797469242000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469244000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":101,"level":83}
+{"v":1,"e":"pickup","t":1797469264000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":101,"base":"Metadata/Items/Currency/CurrencyRerollSocketLinks","name":"Orb of Fusing","word":null,"count":12,"rarity":"normal","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"alive","t":1797469294000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":101}
+{"v":1,"e":"pickup","t":1797469309000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":101,"base":"Metadata/Items/Currency/CurrencyRerollRare","name":"Chaos Orb","word":null,"count":3,"rarity":"normal","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"completed","t":1797469369000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":101}
+{"v":1,"e":"pickup","t":1797469374000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":101,"base":"Metadata/Items/Currency/CurrencyModValues","name":"Divine Orb","word":null,"count":1,"rarity":"normal","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"leave","t":1797469384000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":101,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469386000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"level":1}
+{"v":1,"e":"alive","t":1797469416000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1}
+{"v":1,"e":"leave","t":1797469426000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469428000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":102,"level":83}
+{"v":1,"e":"pickup","t":1797469468000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":102,"base":"Metadata/Items/Currency/CurrencyAddModToRare","name":"Exalted Orb","word":null,"count":1,"rarity":"normal","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"leave","t":1797469498000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":102,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469501000,"character":"Ash","league":"Standard","area":"ShaperArena","seed":5,"level":83}
+{"v":1,"e":"pickup","t":1797469551000,"character":"Ash","league":"Standard","area":"ShaperArena","seed":5,"base":"Metadata/Items/Belts/Belt3","name":"Leather Belt","word":3900067093,"count":1,"rarity":"unique","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"completed","t":1797469552000,"character":"Ash","league":"Standard","area":"ShaperArena","seed":5}
+{"v":1,"e":"leave","t":1797469561000,"character":"Ash","league":"Standard","area":"ShaperArena","seed":5,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469564000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":102,"level":83}
+{"v":1,"e":"leave","t":1797469584000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":102,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469586000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"level":1}
+{"v":1,"e":"alive","t":1797469616000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1}
+{"v":1,"e":"leave","t":1797469626000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469628000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":103,"level":83}
+{"v":1,"e":"pickup","t":1797469643000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":103,"base":"Metadata/Items/Rings/Ring9","name":"Two-Stone Ring","word":null,"count":1,"rarity":"rare","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"leave","t":1797469673000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":103,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469675000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"level":1}
+{"v":1,"e":"alive","t":1797469705000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1}
+{"v":1,"e":"leave","t":1797469975000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"why":"left the area"}
+{"v":1,"e":"enter","t":1797469977000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":103,"level":83}
+{"v":1,"e":"pickup","t":1797469982000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":103,"base":"Metadata/Items/Currency/CurrencyRerollRare","name":"Chaos Orb","word":null,"count":2,"rarity":"normal","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"completed","t":1797470032000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":103}
+{"v":1,"e":"leave","t":1797470036000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":103,"why":"left the area"}
+{"v":1,"e":"enter","t":1797470038000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"level":1}
+{"v":1,"e":"alive","t":1797470068000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1}
+{"v":1,"e":"leave","t":1797470078000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"why":"left the area"}
+{"v":1,"e":"enter","t":1797470080000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":104,"level":83}
+{"v":1,"e":"pickup","t":1797470090000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":104,"base":"Metadata/Items/Currency/CurrencyRerollSocketLinks","name":"Orb of Fusing","word":null,"count":5,"rarity":"normal","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"alive","t":1797470120000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":104}
+{"v":1,"e":"enter","t":1797470360000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"level":1}
+{"v":1,"e":"alive","t":1797470390000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1}
+{"v":1,"e":"leave","t":1797470400000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"why":"left the area"}
+{"v":1,"e":"enter","t":1797470402000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":105,"level":83}
+{"v":1,"e":"alive","t":1797470432000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":105}
+{"v":1,"e":"alive","t":1797470462000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":105}
+{"v":1,"e":"leave","t":1797470474000,"character":"Ash","league":"Standard","area":"MapWorldsStrand","seed":105,"why":"left the area"}
+{"v":1,"e":"enter","t":1797470476000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"level":1}
+{"v":1,"e":"alive","t":1797470506000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1}
+{"v":1,"e":"leave","t":1797470516000,"character":"Ash","league":"Standard","area":"Hideout1","seed":1,"why":"left the area"}
+{"v":1,"e":"enter","t":1797470518000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":106,"level":83}
+{"v":1,"e":"pickup","t":1797470530000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":106,"base":"Metadata/Items/Currency/Mods/some-mod/Orb","name":"Vaalforged Orb","word":null,"count":1,"rarity":"normal","itemLevel":83,"identified":true,"prices":"current"}
+{"v":1,"e":"completed","t":1797470590000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":106}
+{"v":1,"e":"leave","t":1797470596000,"character":"Ash","league":"Standard","area":"MapWorldsVault","seed":106,"why":"disconnected"}

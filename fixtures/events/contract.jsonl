@@ -1,0 +1,5 @@
+{"v":1,"e":"enter","t":1797469200000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":7,"level":83}
+{"v":1,"e":"pickup","t":1797469260000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":7,"base":"Metadata/Items/Currency/CurrencyModValues","name":"Divine Orb","word":null,"count":2,"rarity":"normal","itemLevel":1,"identified":true,"prices":"current"}
+{"v":1,"e":"completed","t":1797469500000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":7}
+{"v":1,"e":"alive","t":1797469530000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":7}
+{"v":1,"e":"leave","t":1797469560000,"character":"Ash","league":"Standard","area":"MapWorldsDunes","seed":7,"why":"left the area"}

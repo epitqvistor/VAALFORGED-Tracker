@@ -1,0 +1,31 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The main window: hears the tracker's news, moves itself and asks for what its buttons do.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-close",
+    "allow-ready",
+    "allow-get-state",
+    "allow-get-session",
+    "allow-get-history",
+    "allow-start-session",
+    "allow-end-session",
+    "allow-answer-question",
+    "allow-rename-session",
+    "allow-delete-session",
+    "allow-get-settings",
+    "allow-save-settings",
+    "allow-pick-folder",
+    "allow-move-overlay"
+  ]
+}

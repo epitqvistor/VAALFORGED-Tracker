@@ -1,0 +1,179 @@
+//! Names and pictures from LocalExile's `client.db`, opened read only and read once.
+
+use crate::rules::{AreaKind, Areas};
+use rusqlite::{Connection, OpenFlags};
+use std::collections::HashMap;
+use std::path::Path;
+
+#[derive(Debug, thiserror::Error)]
+#[error("cannot read client.db: {0}")]
+pub struct DataError(#[from] rusqlite::Error);
+
+struct Area {
+    name: String,
+    kind: AreaKind,
+    rune: Option<String>,
+}
+
+pub struct GameData {
+    areas: HashMap<String, Area>,
+    icons: HashMap<String, String>,
+    words: HashMap<u32, String>,
+}
+
+impl GameData {
+    pub fn open(client_db: &Path) -> Result<GameData, DataError> {
+        let db = Connection::open_with_flags(client_db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut areas: HashMap<String, Area> = HashMap::new();
+        let mut rows = db.prepare(
+            "select w.Id, w.Name, w.IsTown or w.IsHideout, w.IsMapArea, nullif(a.Node_DDSFile, '')
+             from WorldAreas w left join AtlasNode a on a.Area1 = w._row",
+        )?;
+        let mut rows = rows.query([])?;
+        while let Some(r) = rows.next()? {
+            let id: String = r.get(0)?;
+            let kind = if flag(r, 2)? {
+                AreaKind::Haven
+            } else if flag(r, 3)? && !id.starts_with("Delve_") && !id.starts_with("Incursion_") {
+                AreaKind::Map
+            } else {
+                AreaKind::Other
+            };
+            let name = r.get::<_, Option<String>>(1)?.unwrap_or_default();
+            areas.entry(id).or_insert(Area { name, kind, rune: r.get(4)? });
+        }
+        let icons = pairs(
+            &db,
+            "select b.Id, v.DDSFile from BaseItemTypes b join ItemVisualIdentity v on v._row = b.ItemVisualIdentity where v.DDSFile <> ''",
+        )?;
+        let words = pairs(&db, "select HASH32, Text from Words where Text <> ''")?;
+        Ok(GameData { areas, icons, words })
+    }
+
+    pub fn area_name(&self, area: &str) -> Option<&str> {
+        self.areas.get(area).map(|a| a.name.as_str()).filter(|n| !n.is_empty())
+    }
+
+    /// The Atlas picture of a map.
+    pub fn rune(&self, area: &str) -> Option<&str> {
+        self.areas.get(area)?.rune.as_deref()
+    }
+
+    /// An item's picture, by its base type.
+    pub fn icon(&self, base: &str) -> Option<&str> {
+        self.icons.get(base).map(String::as_str)
+    }
+
+    /// A unique's name by its hash.
+    pub fn word(&self, hash: u32) -> Option<&str> {
+        self.words.get(&hash).map(String::as_str)
+    }
+}
+
+impl Areas for GameData {
+    fn kind(&self, area: &str) -> AreaKind {
+        self.areas.get(area).map_or(AreaKind::Other, |a| a.kind)
+    }
+}
+
+fn flag(row: &rusqlite::Row, column: usize) -> rusqlite::Result<bool> {
+    Ok(row.get::<_, Option<i64>>(column)?.unwrap_or(0) != 0)
+}
+
+fn pairs<K>(db: &Connection, sql: &str) -> rusqlite::Result<HashMap<K, String>>
+where
+    K: rusqlite::types::FromSql + Eq + std::hash::Hash,
+{
+    db.prepare(sql)?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+}
+
+/// A `client.db` with a handful of rows, for tests.
+#[cfg(test)]
+pub(crate) mod fixture {
+    use std::path::Path;
+
+    pub fn write(path: &Path) {
+        rusqlite::Connection::open(path)
+            .unwrap()
+            .execute_batch(
+                "create table WorldAreas(_row integer, Id text, Name text, IsTown boolean, IsHideout boolean, IsMapArea boolean);
+                 insert into WorldAreas values (0,'1_1_town','Lioneye''s Watch',1,0,0), (1,'Hideout1','Coastal Hideout',0,1,0),
+                   (2,'MapWorldsDunes','Dunes',0,0,1), (3,'Delve_Main','Mine',0,0,1), (4,'Incursion_Temple','Temple',0,0,1),
+                   (5,'ShaperArena','Arena',0,0,0), (6,'MapWorldsStrand','Strand',0,0,1), (7,'MapWorldsVault','Vault',0,0,1);
+                 create table AtlasNode(_row integer, Id text, Area1 integer, Node_DDSFile text);
+                 insert into AtlasNode values (0,'a',2,'Art/Dunes.dds'), (1,'b',null,'Art/None.dds'), (2,'c',6,'');
+                 create table BaseItemTypes(_row integer, Id text, Name text, ItemVisualIdentity integer);
+                 insert into BaseItemTypes values (0,'Metadata/Items/Currency/CurrencyModValues','Divine Orb',5), (1,'Bare','Bare',null),
+                   (2,'Metadata/Items/Belts/Belt3','Leather Belt',6);
+                 create table ItemVisualIdentity(_row integer, Id text, DDSFile text);
+                 insert into ItemVisualIdentity values (5,'x','Art/2DItems/Currency/CurrencyModValues.dds'), (6,'y','Art/2DItems/Belts/Belt3.dds');
+                 create table Words(_row integer, Text text, HASH32 integer);
+                 insert into Words values (0,'Headhunter',3900067093);",
+            )
+            .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn data() -> GameData {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("client.db");
+        fixture::write(&path);
+        GameData::open(&path).unwrap()
+    }
+
+    #[test]
+    fn kinds_of_areas() {
+        let d = data();
+        let expect = [
+            ("1_1_town", AreaKind::Haven),
+            ("Hideout1", AreaKind::Haven),
+            ("MapWorldsDunes", AreaKind::Map),
+            ("Delve_Main", AreaKind::Other),
+            ("Incursion_Temple", AreaKind::Other),
+            ("ShaperArena", AreaKind::Other),
+            ("NotThere", AreaKind::Other),
+        ];
+        for (area, kind) in expect {
+            assert_eq!(d.kind(area), kind, "{area}");
+        }
+    }
+
+    #[test]
+    fn names_and_pictures() {
+        let d = data();
+        assert_eq!(d.area_name("MapWorldsDunes"), Some("Dunes"));
+        assert_eq!(d.area_name("NotThere"), None);
+        assert_eq!(d.rune("MapWorldsDunes"), Some("Art/Dunes.dds"));
+        assert_eq!(d.rune("MapWorldsStrand"), None, "an empty path is no picture");
+        assert_eq!(d.rune("MapWorldsVault"), None);
+        assert_eq!(d.icon("Metadata/Items/Currency/CurrencyModValues"), Some("Art/2DItems/Currency/CurrencyModValues.dds"));
+        assert_eq!(d.icon("Bare"), None);
+        assert_eq!(d.icon("Metadata/Items/Mods/added-by-a-mod"), None);
+        assert_eq!(d.word(3900067093), Some("Headhunter"));
+        assert_eq!(d.word(1), None);
+    }
+
+    #[test]
+    fn a_wrong_file_is_an_error() {
+        assert!(GameData::open(Path::new("Z:/nowhere/client.db")).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("client.db"), "not a database at all, just some text").unwrap();
+        assert!(GameData::open(&dir.path().join("client.db")).is_err());
+    }
+
+    #[test]
+    #[ignore = "needs LocalExile"]
+    fn reads_the_real_client_db() {
+        let root = std::env::var("TRACKER_LOCALEXILE").expect("set TRACKER_LOCALEXILE");
+        let d = GameData::open(&Path::new(&root).join("data/client.db")).unwrap();
+        assert_eq!(d.kind("MapWorldsDunes"), AreaKind::Map);
+        assert_eq!(d.area_name("MapWorldsDunes"), Some("Dunes"));
+        assert!(d.rune("MapWorldsDunes").unwrap().ends_with("Dunes.dds"));
+        assert_eq!(d.word(3900067093), Some("Headhunter"));
+        assert_eq!(d.icon("Metadata/Items/Currency/CurrencyModValues"), Some("Art/2DItems/Currency/CurrencyModValues.dds"));
+    }
+}

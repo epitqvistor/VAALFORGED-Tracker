@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c07e"/><stop offset=".45" stop-color="#9a5a32"/><stop offset="1" stop-color="#3d1c10"/></linearGradient>
+    <radialGradient id="pit" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#5a1408"/><stop offset="1" stop-color="#0b0202"/></radialGradient>
+    <linearGradient id="gem" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2a0"/><stop offset=".45" stop-color="#ff7a24"/><stop offset="1" stop-color="#a81208"/></linearGradient>
+  </defs>
+  <path d="M256 14 498 256 256 498 14 256Z" fill="url(#rim)"/>
+  <path d="M256 62 450 256 256 450 62 256Z" fill="#140504"/>
+  <path d="M256 84 428 256 256 428 84 256Z" fill="url(#pit)"/>
+  <path d="M256 130 338 246 256 382 174 246Z" fill="url(#gem)"/>
+  <path d="M256 130 256 382 174 246Z" fill="#fff" opacity=".16"/>
+  <path d="M174 246H338L256 276Z" fill="#fff3cf" opacity=".55"/>
+</svg>
