@@ -138,6 +138,11 @@ impl Engine {
         Ok(self.store.delete(id)?)
     }
 
+    /// With `by_hand` a map starts no session by itself.
+    pub fn start_by_hand(&mut self, by_hand: bool) {
+        self.rules.manual = by_hand;
+    }
+
     pub fn store(&self) -> &Store {
         &self.store
     }
@@ -149,6 +154,11 @@ impl Engine {
     /// Reads new prices if there are any.
     pub fn prices(&mut self) -> &Prices {
         self.prices.refresh();
+        &self.prices
+    }
+
+    /// The prices as they were read last.
+    pub fn known_prices(&self) -> &Prices {
         &self.prices
     }
 
@@ -182,8 +192,9 @@ fn save(
                 if let Some(name) = pickup.word.and_then(|w| data.word(w)) {
                     pickup.name = name.into();
                 }
-                let chaos = prices.chaos(&pickup.base, pickup.prices, t);
-                tx.looted(run, t, &pickup, chaos, prices.divine(pickup.prices, t))?;
+                let price = prices.price(&pickup.base, pickup.prices, t);
+                let chaos = price.map(|p| p.chaos);
+                tx.looted(run, t, &pickup, price, prices.divine(pickup.prices, t))?;
                 updates.push(Update::Looted { run, t, pickup, chaos });
             }
         }

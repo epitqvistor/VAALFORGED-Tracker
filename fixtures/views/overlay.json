@@ -1,0 +1,80 @@
+{
+  "chaos": 387.25999999999993,
+  "divine": 368.4,
+  "inMap": false,
+  "items": 9,
+  "mapName": null,
+  "maps": 6,
+  "recent": [
+    {
+      "at": 12,
+      "base": "Metadata/Items/Currency/Mods/some-mod/Orb",
+      "category": "currency",
+      "chaos": null,
+      "count": 1,
+      "icon": null,
+      "name": "Vaalforged Orb",
+      "rarity": "normal",
+      "t": 1797470530000,
+      "worth": "untraded"
+    },
+    {
+      "at": 10,
+      "base": "Metadata/Items/Currency/CurrencyRerollSocketLinks",
+      "category": "currency",
+      "chaos": 0.4,
+      "count": 5,
+      "icon": null,
+      "name": "Orb of Fusing",
+      "rarity": "normal",
+      "t": 1797470090000,
+      "worth": "market"
+    },
+    {
+      "at": 50,
+      "base": "Metadata/Items/Currency/CurrencyRerollRare",
+      "category": "currency",
+      "chaos": 2.0,
+      "count": 2,
+      "icon": null,
+      "name": "Chaos Orb",
+      "rarity": "normal",
+      "t": 1797469982000,
+      "worth": "market"
+    }
+  ],
+  "rune": null,
+  "seconds": 584,
+  "session": {
+    "average": {
+      "chaos": 64.54333333333332,
+      "seconds": 97
+    },
+    "chaos": 387.25999999999993,
+    "completed": 4,
+    "items": 9,
+    "perHour": null,
+    "seconds": 584
+  },
+  "split": [
+    {
+      "category": "currency",
+      "chaos": 387.25999999999993
+    }
+  ],
+  "ticking": false,
+  "valuable": [
+    {
+      "at": 130,
+      "base": "Metadata/Items/Currency/CurrencyModValues",
+      "category": "currency",
+      "chaos": 368.4,
+      "count": 1,
+      "icon": "Art/2DItems/Currency/CurrencyModValues.dds",
+      "name": "Divine Orb",
+      "rarity": "normal",
+      "t": 1797469374000,
+      "worth": "market"
+    }
+  ]
+}

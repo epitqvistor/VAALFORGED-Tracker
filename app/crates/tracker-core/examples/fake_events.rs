@@ -18,7 +18,7 @@ const MAPS: [(&str, &str); 7] = [
     ("MapWorldsPromenadeUnique", "The Hall of Grandmasters"),
 ];
 /// (base, name, how often, most in a stack)
-const LOOT: [(&str, &str, u32, u32); 19] = [
+const LOOT: [(&str, &str, u32, u32); 24] = [
     ("CurrencyRerollRare", "Chaos Orb", 20, 9),
     ("CurrencyRerollSocketLinks", "Orb of Fusing", 14, 12),
     ("CurrencyCorrupt", "Vaal Orb", 8, 3),
@@ -36,8 +36,34 @@ const LOOT: [(&str, &str, u32, u32); 19] = [
     ("Metadata/Items/Scarabs/ScarabLegionNew3", "Legion Scarab of Treasures", 6, 2),
     ("Metadata/Items/Scarabs/ScarabAbyssNew1", "Abyss Scarab", 6, 2),
     ("Metadata/Items/Scarabs/ScarabBetrayal2", "Betrayal Scarab of the Allflame", 5, 1),
+    ("Metadata/Items/DivinationCards/DivinationCardTheFortunate", "The Fortunate", 2, 1),
+    ("Metadata/Items/DivinationCards/DivinationCardRainOfChaos", "Rain of Chaos", 6, 2),
+    ("Metadata/Items/MapFragments/CurrencyVaalFragment2_4", "Mortal Grief", 3, 1),
+    ("Metadata/Items/Maps/MapKeyTier16", "Map (Tier 16)", 6, 1),
+    ("Metadata/Items/Gems/SkillGemAutomation", "Automation", 2, 1),
     ("Metadata/Items/Belts/Belt3", "Leather Belt", 2, 1),
     ("Metadata/Items/Rings/Ring12", "Two-Stone Ring", 4, 1),
+];
+
+/// (name, stash type, folder, colour, which of LOOT from, to, how many of each)
+type FakeTab = (&'static str, &'static str, Option<&'static str>, &'static str, usize, usize, u32);
+const TABS: [FakeTab; 16] = [
+    ("Breach", "BreachStash", None, "7a3fa0", 17, 18, 40),
+    ("Map", "MapStash", None, "5082b4", 20, 21, 300),
+    ("Currency", "CurrencyStash", None, "d2b428", 0, 10, 2600),
+    ("1", "NormalStash", None, "7c5436", 21, 24, 3),
+    ("2", "NormalStash", None, "7c5436", 0, 0, 0),
+    ("3", "NormalStash", None, "7c5436", 22, 24, 2),
+    ("Premium", "PremiumStash", None, "c88c1e", 10, 14, 12),
+    ("Loot", "PremiumStash", None, "3f8f4a", 0, 24, 9),
+    ("Quad", "QuadStash", None, "b02020", 10, 20, 60),
+    ("Essence", "EssenceStash", None, "9b59b6", 0, 0, 0),
+    ("Fragment", "FragmentStash", None, "8e5a2a", 11, 20, 90),
+    ("Divination", "DivinationCardStash", None, "a0b4c8", 17, 19, 70),
+    ("Unique", "UniqueStash", None, "af6025", 22, 23, 8),
+    ("Quad 1", "QuadStash", Some("Dump"), "2d6cb5", 14, 24, 20),
+    ("Quad 2", "QuadStash", Some("Dump"), "2d6cb5", 5, 12, 30),
+    ("Quad 3 with a rather long name", "QuadStash", Some("Dump"), "2d6cb5", 0, 0, 0),
 ];
 
 struct Writer {
@@ -47,6 +73,38 @@ struct Writer {
 }
 
 impl Writer {
+    /// What lies in the stash, as the mod writes it.
+    fn stash(&mut self) -> std::io::Result<()> {
+        let mut tabs = Vec::new();
+        for (index, (name, kind, folder, colour, from, to, most)) in TABS.into_iter().enumerate() {
+            let items: Vec<String> = LOOT[from..to]
+                .iter()
+                .map(|(base, item, ..)| {
+                    let base = if base.contains('/') { (*base).to_owned() } else { format!("{C}{base}") };
+                    let rarity = if base.contains("/Belts/") {
+                        "unique"
+                    } else if base.contains("/Rings/") {
+                        "rare"
+                    } else {
+                        "normal"
+                    };
+                    let count = 1 + self.random(most);
+                    format!(
+                        r#"{{"base":"{base}","name":"{item}","word":null,"count":{count},"rarity":"{rarity}","identified":true}}"#
+                    )
+                })
+                .collect();
+            let folder = folder.map_or("null".into(), |f| format!("\"{f}\""));
+            tabs.push(format!(
+                r#"{{"index":{index},"name":"{name}","type":"{kind}","folder":{folder},"colour":"{colour}","items":[{}]}}"#,
+                items.join(",")
+            ));
+        }
+        std::fs::create_dir_all(&self.dir)?;
+        let text = format!(r#"{{"v":1,"t":{},"league":"Standard","prices":"current","tabs":[{}]}}"#, now(), tabs.join(","));
+        std::fs::write(self.dir.join("stash-0000fa4e.json"), text)
+    }
+
     fn random(&mut self, below: u32) -> u32 {
         self.seed = self.seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
         ((self.seed >> 33) % u64::from(below.max(1))) as u32
@@ -145,6 +203,7 @@ fn main() -> std::io::Result<()> {
         w.evening(end, maps, true);
         w.line(end + 1, "leave", "Hideout4_3", 1, ",\"why\":\"disconnected\"");
     }
+    w.stash()?;
     let (area, seed) = w.evening(now(), number("--maps", 8), has("--out"));
     w.save()?;
     while has("--live") {

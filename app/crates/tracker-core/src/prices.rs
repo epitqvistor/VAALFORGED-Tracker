@@ -1,13 +1,16 @@
 //! The Currency Exchange's prices, from the file the Live Economy mod keeps up to date.
 
 use crate::events::PriceTable;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
 const CHAOS_ORB: &str = "Metadata/Items/Currency/CurrencyRerollRare";
-const DIVINE_ORB: &str = "Metadata/Items/Currency/CurrencyModValues";
+pub const DIVINE_ORB: &str = "Metadata/Items/Currency/CurrencyModValues";
+const HOUR: i64 = 3_600_000;
+/// The file is renewed every hour; prices that were not are no longer the market's.
+const STALE: i64 = 3 * HOUR;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +30,24 @@ struct Rate {
     history: Vec<(i64, f64)>,
 }
 
+/// How sure a price is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Priced {
+    /// The price of that very hour.
+    Market,
+    /// The nearest hour with a known price.
+    Older,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Price {
+    /// For one item.
+    pub chaos: f64,
+    pub priced: Priced,
+}
+
+/// Where every price comes from. Another source would be asked in `price`, after or before the exchange.
 pub struct Prices {
     file: PathBuf,
     read_at: Option<SystemTime>,
@@ -54,8 +75,8 @@ impl Prices {
         self.rates.is_some()
     }
 
-    /// One item's price in Chaos Orbs at `t` (UTC milliseconds).
-    pub fn chaos(&self, base: &str, table: PriceTable, t: i64) -> Option<f64> {
+    /// One item's price at `t` (UTC milliseconds). `None`: there is none, and none is made up.
+    pub fn price(&self, base: &str, table: PriceTable, t: i64) -> Option<Price> {
         let file = self.rates.as_ref()?;
         let league = match table {
             PriceTable::Standard => "Standard",
@@ -63,15 +84,40 @@ impl Prices {
         };
         let rates = file.leagues.get(league)?;
         if base == CHAOS_ORB {
-            return Some(1.0);
+            return Some(Price { chaos: 1.0, priced: Priced::Market });
         }
         let rate = rates.get(base)?;
-        if t >= file.source_hour * 1000 {
-            return Some(rate.chaos);
+        let written = file.source_hour * 1000;
+        if t >= written {
+            let priced = if t - written <= STALE { Priced::Market } else { Priced::Older };
+            return Some(Price { chaos: rate.chaos, priced });
         }
-        let hour = t / 3_600_000;
-        let before = rate.history.iter().rev().find(|(h, _)| *h <= hour);
-        Some(before.or(rate.history.first()).map_or(rate.chaos, |(_, price)| *price))
+        let hour = t / HOUR;
+        let known = rate.history.iter().rev().find(|(h, _)| *h <= hour).or(rate.history.first());
+        Some(match known {
+            Some(&(h, chaos)) if h == hour => Price { chaos, priced: Priced::Market },
+            Some(&(_, chaos)) => Price { chaos, priced: Priced::Older },
+            None => Price { chaos: rate.chaos, priced: Priced::Older },
+        })
+    }
+
+    /// One item's price in Chaos Orbs.
+    pub fn chaos(&self, base: &str, table: PriceTable, t: i64) -> Option<f64> {
+        self.price(base, table, t).map(|p| p.chaos)
+    }
+
+    /// The current league and the hour (UTC milliseconds) its prices are from.
+    pub fn source(&self) -> Option<(&str, i64)> {
+        self.rates.as_ref().map(|f| (f.current.as_str(), f.source_hour * 1000))
+    }
+
+    /// An item's known prices in the current league, (UTC milliseconds, chaos), oldest first.
+    pub fn trend(&self, base: &str) -> Vec<(i64, f64)> {
+        let Some(file) = &self.rates else { return Vec::new() };
+        let Some(rate) = file.leagues.get(&file.current).and_then(|l| l.get(base)) else { return Vec::new() };
+        let now = file.source_hour * 1000;
+        let before = rate.history.iter().map(|&(h, chaos)| (h * HOUR, chaos)).filter(|&(t, _)| t < now);
+        before.chain([(now, rate.chaos)]).collect()
     }
 
     /// A Divine Orb's price in Chaos Orbs.
@@ -86,7 +132,6 @@ mod tests {
     use PriceTable::{Current, Standard};
 
     const NOW: i64 = 1_797_469_200_000; // the file's sourceHour
-    const HOUR: i64 = 3_600_000;
     const ROLL: &str = "Metadata/Items/Currency/CurrencyRerollRare";
     const EXALT: &str = "Metadata/Items/Currency/CurrencyAddModToRare";
 
@@ -136,6 +181,29 @@ mod tests {
         assert!(p.refresh());
         assert_eq!(p.chaos(ROLL, Current, NOW), Some(1.0));
         assert_eq!(p.chaos(ROLL, Standard, NOW), None, "no such table at all");
+    }
+
+    #[test]
+    fn a_price_tells_whether_it_is_of_that_hour() {
+        let p = fixture();
+        let priced = |t| p.price(DIVINE_ORB, Current, t).unwrap().priced;
+        assert_eq!(priced(NOW + HOUR), Priced::Market);
+        assert_eq!(priced(NOW - 1), Priced::Market);
+        assert_eq!(priced(NOW - 2 * HOUR), Priced::Older, "a gap takes the hour before");
+        assert_eq!(priced(NOW - 99 * HOUR), Priced::Older);
+        assert_eq!(priced(NOW + 9 * HOUR), Priced::Older, "the file was not renewed for hours");
+        assert_eq!(p.price(ROLL, Current, NOW + 9 * HOUR), Some(Price { chaos: 1.0, priced: Priced::Market }));
+        assert_eq!(p.price(EXALT, Current, NOW - 5 * HOUR).unwrap().priced, Priced::Older, "no history at all");
+    }
+
+    #[test]
+    fn the_last_hours_of_a_price() {
+        let p = fixture();
+        assert_eq!(p.source(), Some(("Allflame", NOW)));
+        let trend = p.trend(DIVINE_ORB);
+        assert_eq!(trend.last(), Some(&(NOW, 368.4)), "now");
+        assert!(trend.len() > 1 && trend.is_sorted_by_key(|(t, _)| *t));
+        assert!(p.trend("nothing").is_empty());
     }
 
     #[test]

@@ -1,30 +1,78 @@
-import type { OverlayView } from "./api";
+import type { Drop, OverlayMode, OverlayParts, OverlayView } from "./api";
 import { icon, orb, rune } from "./dom";
 import { clock, esc, money, plural, total } from "./format";
+import { categoryLabel } from "./kit";
 
 /** How long a pickup stays on screen, in milliseconds; the last part of it fades. */
 const STAYS = 8000;
 const FADES = 800;
 
+/** How the player wants it. */
+export interface Look {
+  mode: OverlayMode;
+  scale: number;
+  parts: OverlayParts;
+  valuableOnly: boolean;
+  moving: boolean;
+}
+
 /** What is dragged around when there is nothing to show yet. */
 const SAMPLE: OverlayView = {
-  inMap: true, mapName: "Dunes", rune: null, seconds: 462, ticking: false, chaos: 190, divine: null, maps: 8, recent: [],
+  inMap: true, mapName: "Dunes", rune: null, seconds: 462, ticking: false, chaos: 190, divine: null, maps: 8, recent: [], items: 14,
+  split: [{ category: "currency", chaos: 120 }, { category: "scarab", chaos: 70 }], valuable: [],
+  session: { seconds: 3900, chaos: 1240, perHour: 1145, average: { chaos: 150, seconds: 490 }, items: 96, completed: 7 },
 };
 
 /** `late` is how many seconds ago `view` was sent. */
-export function overlayHtml(view: OverlayView | null, now: number, late: number, moving: boolean): string {
-  const v = view ?? (moving ? SAMPLE : null);
+export function overlayHtml(view: OverlayView | null, now: number, late: number, look: Look): string {
+  const v = view ?? (look.moving ? SAMPLE : null);
   if (!v) return "";
+  const on = v.ticking ? late : 0;
   const worth = total(v.chaos, v.divine);
+  const expanded = look.mode === "expanded";
+  const session = `${clock(v.session.seconds + on)}`;
   const left = v.inMap
-    ? `${clock(v.seconds + (v.ticking ? late : 0))}<small>Map ${v.maps}</small>`
-    : `<span class="count">${plural(v.maps, "map")}</span>`;
-  const feed = v.recent
-    .filter((d) => now - d.t < STAYS)
-    .map((d, i) => {
-      const old = now - d.t >= STAYS - FADES;
-      return `<div data-k="${d.t}-${esc(d.base)}" class="n${i}${old ? " old" : ""}">${icon(d, 30)}${d.count > 1 ? `${d.count} × ` : ""}${esc(d.name)} ${d.chaos === null ? "" : `<i>${money(d.chaos, v.divine)}</i>`}</div>`;
-    });
-  return `<div class="ov sc"><span class="t">${left}</span><span class="med">${rune(v.rune)}</span><span class="v">${worth.text}${orb(worth.orb)}</span></div>
-    ${moving ? `<div class="move">Drag me, then press Done <button data-do="done">Done</button></div>` : `<div class="feed">${feed.join("")}</div>`}`;
+    ? `${clock(v.seconds + on)}<small>Map ${v.maps}${expanded ? "" : `, session ${session}`}</small>`
+    : `<span class="count">${plural(v.maps, "map")}</span><small>${expanded ? "in this session" : `in ${session}`}</small>`;
+  const right = `<span class="sum">${worth.text}${orb(worth.orb)}</span><small>${v.inMap ? (expanded ? "in this map" : v.session.chaos === null ? "" : `session ${money(v.session.chaos, v.divine)}`) : "this session"}</small>`;
+  return `<div class="ov"><span class="t">${left}</span><span class="med">${rune(v.rune)}</span><span class="v">${right}</span></div>
+    ${expanded ? panel(v, on, look.parts) : ""}${look.moving ? moving(look) : look.parts.feed ? feed(v, now, look.valuableOnly) : ""}`;
 }
+
+/** Under the band: the session, this map against the others, what it gave. */
+function panel(v: OverlayView, on: number, parts: OverlayParts): string {
+  const { session: s, divine } = v;
+  const rows: string[] = [];
+  if (parts.session) {
+    const cell = (label: string, text: string) => `<div><small>${label}</small>${text}</div>`;
+    rows.push(`<div class="nums">${cell("Session", clock(s.seconds + on))}${cell("Value", money(s.chaos, divine))}${cell("Per hour", s.perHour === null ? `<i>after 10 min</i>` : money(s.perHour, divine))}${cell("Per map", s.average ? money(s.average.chaos, divine) : "–")}${cell("Items", s.items.toLocaleString("en-US"))}</div>`);
+  }
+  if (parts.progress && v.inMap && s.average) {
+    const bar = (label: string, now: number, mean: number, text: string) =>
+      `<div class="${now > mean ? "over" : ""}"><small>${label}</small><span class="track"><i style="width:${(Math.min(1, now / (mean * 2 || 1)) * 100).toFixed(1)}%"></i></span><small>${text}</small></div>`;
+    rows.push(`<div class="prog">${s.average.chaos === null ? "" : bar("Value", v.chaos ?? 0, s.average.chaos, `average ${money(s.average.chaos, divine)}`)}${bar("Time", v.seconds + on, s.average.seconds, `average ${clock(s.average.seconds)}`)}</div>`);
+  }
+  if (parts.loot && v.split.length) {
+    rows.push(`<div class="cats">${v.split.slice(0, 3).map((p) => `<span>${categoryLabel(p.category)} <b>${money(p.chaos, divine)}</b></span>`).join("")}</div>`);
+  }
+  if (parts.drops && v.valuable.length) {
+    rows.push(`<div class="dear">${v.valuable.map((d) => `<span data-k="${d.t}-${esc(d.base)}-${d.count}">${icon(d, 26)}<em>${esc(d.name)}</em><b>${money(d.chaos, divine)}</b></span>`).join("")}</div>`);
+  }
+  return rows.length ? `<div class="panel" data-k="panel">${rows.join("")}</div>` : "";
+}
+
+function feed(v: OverlayView, now: number, valuableOnly: boolean): string {
+  const seen = new Map<string, number>();
+  const line = (d: Drop, i: number) => {
+    const old = now - d.t >= STAYS - FADES;
+    // Two of the same item in one moment are still two lines.
+    const same = `${d.t}-${d.base}`;
+    const n = seen.get(same) ?? 0;
+    seen.set(same, n + 1);
+    return `<div data-k="${esc(same)}-${n}" class="n${i}${old ? " old" : ""}">${icon(d, 30)}${d.count > 1 ? `${d.count} × ` : ""}${esc(d.name)} ${d.chaos === null ? "" : `<i>${money(d.chaos, v.divine)}</i>`}</div>`;
+  };
+  return `<div class="feed" data-k="feed">${(valuableOnly ? v.valuable : v.recent).filter((d) => now - d.t < STAYS).map(line).join("")}</div>`;
+}
+
+const moving = (look: Look) =>
+  `<div class="move" data-k="move"><p>Drag me, then press Done</p><div><button data-do="mode">${look.mode === "compact" ? "Expand" : "Make compact"}</button><span><button data-do="smaller" aria-label="Smaller">−</button>${Math.round(look.scale * 100)}%<button data-do="larger" aria-label="Larger">+</button></span><button data-do="done" class="main">Done</button></div></div>`;

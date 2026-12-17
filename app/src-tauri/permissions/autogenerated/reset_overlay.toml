@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reset-overlay"
+description = "Enables the reset_overlay command without any pre-configured scope."
+commands.allow = ["reset_overlay"]
+
+[[permission]]
+identifier = "deny-reset-overlay"
+description = "Denies the reset_overlay command without any pre-configured scope."
+commands.deny = ["reset_overlay"]

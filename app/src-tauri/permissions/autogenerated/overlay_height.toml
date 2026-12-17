@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-overlay-height"
+description = "Enables the overlay_height command without any pre-configured scope."
+commands.allow = ["overlay_height"]
+
+[[permission]]
+identifier = "deny-overlay-height"
+description = "Denies the overlay_height command without any pre-configured scope."
+commands.deny = ["overlay_height"]

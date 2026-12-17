@@ -3,11 +3,14 @@
   "best": {
     "at": 130,
     "base": "Metadata/Items/Currency/CurrencyModValues",
+    "category": "currency",
     "chaos": 368.4,
     "count": 1,
     "icon": "Art/2DItems/Currency/CurrencyModValues.dds",
     "name": "Divine Orb",
-    "t": 1797469374000
+    "rarity": "normal",
+    "t": 1797469374000,
+    "worth": "market"
   },
   "chaos": 387.25999999999993,
   "divine": 368.4,
@@ -20,36 +23,47 @@
         {
           "at": 20,
           "base": "Metadata/Items/Currency/CurrencyRerollSocketLinks",
+          "category": "currency",
           "chaos": 0.96,
           "count": 12,
           "icon": null,
           "name": "Orb of Fusing",
-          "t": 1797469264000
+          "rarity": "normal",
+          "t": 1797469264000,
+          "worth": "market"
         },
         {
           "at": 65,
           "base": "Metadata/Items/Currency/CurrencyRerollRare",
+          "category": "currency",
           "chaos": 3.0,
           "count": 3,
           "icon": null,
           "name": "Chaos Orb",
-          "t": 1797469309000
+          "rarity": "normal",
+          "t": 1797469309000,
+          "worth": "market"
         },
         {
           "at": 130,
           "base": "Metadata/Items/Currency/CurrencyModValues",
+          "category": "currency",
           "chaos": 368.4,
           "count": 1,
           "icon": "Art/2DItems/Currency/CurrencyModValues.dds",
           "name": "Divine Orb",
-          "t": 1797469374000
+          "rarity": "normal",
+          "t": 1797469374000,
+          "worth": "market"
         }
       ],
+      "ended": 1797469384000,
       "id": 1,
       "live": false,
       "name": "Dunes",
       "rune": "Art/Dunes.dds",
       "seconds": 140,
+      "started": 1797469244000,
       "unpriced": {
         "other": 0,
         "rares": 0,
@@ -63,27 +77,35 @@
         {
           "at": 40,
           "base": "Metadata/Items/Currency/CurrencyAddModToRare",
+          "category": "currency",
           "chaos": 12.5,
           "count": 1,
           "icon": null,
           "name": "Exalted Orb",
-          "t": 1797469468000
+          "rarity": "normal",
+          "t": 1797469468000,
+          "worth": "market"
         },
         {
           "at": 120,
           "base": "Metadata/Items/Belts/Belt3",
+          "category": "unique",
           "chaos": null,
           "count": 1,
           "icon": "Art/2DItems/Belts/Belt3.dds",
           "name": "Headhunter",
-          "t": 1797469551000
+          "rarity": "unique",
+          "t": 1797469551000,
+          "worth": "untraded"
         }
       ],
+      "ended": 1797469584000,
       "id": 2,
       "live": false,
       "name": "Strand",
       "rune": null,
       "seconds": 150,
+      "started": 1797469428000,
       "unpriced": {
         "other": 0,
         "rares": 0,
@@ -97,27 +119,35 @@
         {
           "at": 15,
           "base": "Metadata/Items/Rings/Ring9",
+          "category": "rare",
           "chaos": null,
           "count": 1,
           "icon": null,
           "name": "Two-Stone Ring",
-          "t": 1797469643000
+          "rarity": "rare",
+          "t": 1797469643000,
+          "worth": "untraded"
         },
         {
           "at": 50,
           "base": "Metadata/Items/Currency/CurrencyRerollRare",
+          "category": "currency",
           "chaos": 2.0,
           "count": 2,
           "icon": null,
           "name": "Chaos Orb",
-          "t": 1797469982000
+          "rarity": "normal",
+          "t": 1797469982000,
+          "worth": "market"
         }
       ],
+      "ended": 1797470036000,
       "id": 3,
       "live": false,
       "name": "Vault",
       "rune": null,
       "seconds": 104,
+      "started": 1797469628000,
       "unpriced": {
         "other": 0,
         "rares": 1,
@@ -131,18 +161,23 @@
         {
           "at": 10,
           "base": "Metadata/Items/Currency/CurrencyRerollSocketLinks",
+          "category": "currency",
           "chaos": 0.4,
           "count": 5,
           "icon": null,
           "name": "Orb of Fusing",
-          "t": 1797470090000
+          "rarity": "normal",
+          "t": 1797470090000,
+          "worth": "market"
         }
       ],
+      "ended": 1797470120000,
       "id": 4,
       "live": false,
       "name": "Dunes",
       "rune": "Art/Dunes.dds",
       "seconds": 40,
+      "started": 1797470080000,
       "unpriced": {
         "other": 0,
         "rares": 0,
@@ -153,11 +188,13 @@
       "chaos": 0.0,
       "completed": false,
       "drops": [],
+      "ended": 1797470474000,
       "id": 5,
       "live": false,
       "name": "Strand",
       "rune": null,
       "seconds": 72,
+      "started": 1797470402000,
       "unpriced": {
         "other": 0,
         "rares": 0,
@@ -171,18 +208,23 @@
         {
           "at": 12,
           "base": "Metadata/Items/Currency/Mods/some-mod/Orb",
+          "category": "currency",
           "chaos": null,
           "count": 1,
           "icon": null,
           "name": "Vaalforged Orb",
-          "t": 1797470530000
+          "rarity": "normal",
+          "t": 1797470530000,
+          "worth": "untraded"
         }
       ],
+      "ended": 1797470596000,
       "id": 6,
       "live": false,
       "name": "Vault",
       "rune": null,
       "seconds": 78,
+      "started": 1797470518000,
       "unpriced": {
         "other": 1,
         "rares": 0,

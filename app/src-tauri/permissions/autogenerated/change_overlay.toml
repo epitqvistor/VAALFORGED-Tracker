@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-change-overlay"
+description = "Enables the change_overlay command without any pre-configured scope."
+commands.allow = ["change_overlay"]
+
+[[permission]]
+identifier = "deny-change-overlay"
+description = "Denies the change_overlay command without any pre-configured scope."
+commands.deny = ["change_overlay"]

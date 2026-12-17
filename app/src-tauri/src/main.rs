@@ -24,8 +24,8 @@ use tracker_core::engine::Update;
 use tracker_core::views::overlay_of;
 
 /// The window with its frame, in the pixels of the page, and the smallest one that still fits everything.
-const SIZE: (f64, f64) = (1292.0, 1004.0);
-const MIN_SIZE: (f64, f64) = (1152.0, 914.0);
+const SIZE: (f64, f64) = (1440.0, 940.0);
+const MIN_SIZE: (f64, f64) = (1120.0, 680.0);
 
 pub struct Shared {
     desk: Mutex<Desk>,
@@ -189,7 +189,7 @@ fn remember_place(window: &WebviewWindow) {
 /// Reads the mod's files and tells the windows what changed.
 fn follow(app: &AppHandle) {
     let shared = app.state::<Shared>();
-    let mut sent = String::new();
+    let mut sent = (String::new(), 0);
     let mut moving = None;
     let mut view = None;
     let mut round = 0u32;
@@ -207,13 +207,17 @@ fn follow(app: &AppHandle) {
             }
         }
         if !updates.is_empty() || round.is_multiple_of(20) || shared.changed.swap(false, Ordering::Relaxed) {
-            let state = shared.desk().state(now);
-            let text = serde_json::to_string(&state).unwrap_or_default();
-            if text != sent {
+            let (state, telling) = {
+                let mut desk = shared.desk();
+                (desk.state(now), desk.settings.valuable_from)
+            };
+            // The page counts the seconds itself, so time going by is no news; once a minute it is told anyway.
+            let news = state.outline();
+            if !updates.is_empty() || news != sent.0 || now - sent.1 > 60_000 {
                 let _ = app.emit_to("main", "state", &state);
-                sent = text;
+                sent = (news, now);
             }
-            view = state.session.as_ref().map(overlay_of);
+            view = state.session.as_ref().map(|s| overlay_of(s, telling));
         }
         let settings = shared.desk().settings.clone();
         if let Err(e) = overlay::follow(app, &settings, game, view.as_ref()) {
@@ -247,7 +251,6 @@ fn main() {
         }))
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("art", art_protocol::answer)
-        .manage(Shared::open())
         .invoke_handler(tauri::generate_handler![
             commands::ready,
             commands::get_state,
@@ -264,8 +267,20 @@ fn main() {
             commands::move_overlay,
             commands::overlay_ready,
             commands::finish_moving,
+            commands::get_runs,
+            commands::get_loot,
+            commands::get_finds,
+            commands::get_prices,
+            commands::get_stash,
+            commands::get_storage,
+            commands::export_loot,
+            commands::reset_overlay,
+            commands::overlay_height,
+            commands::change_overlay,
         ])
         .setup(|app| {
+            // Not before a second start of the program has handed over to the first and left.
+            app.manage(Shared::open());
             open_window(app.handle())?;
             overlay::open(app.handle())?;
             let handle = app.handle().clone();
@@ -277,7 +292,7 @@ fn main() {
         })
         .run(tauri::generate_context!());
     if let Err(e) = app {
-        eprintln!("Vaalforged Tracker could not start: {e}");
+        game_window::say(&format!("Vaalforged Tracker could not start: {e}"));
         std::process::exit(1);
     }
 }

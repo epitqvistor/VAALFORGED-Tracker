@@ -5,6 +5,11 @@ All notable changes to this mod. Versions follow `<major>.<minor>.<patch>` and m
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
+### Added
+- Writes what lies in your stash to `stash-<id>.json` while you have it open, for the program's Stash page.
+
 ## [0.1.1] - 2026-12-17
 
 ### Fixed

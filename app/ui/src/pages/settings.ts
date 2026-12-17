@@ -1,0 +1,114 @@
+import { version } from "../../../package.json";
+import type { Currency, FolderCheck, OverlayMode, OverlayParts, Settings, Storage, Theme } from "../api";
+import { count, esc, plural } from "../format";
+import { button, head, part, tabs, toggle } from "../kit";
+import { folderProblem } from "../notices";
+import type { App, Page } from "../page";
+
+const PARTS: [keyof OverlayParts, string][] = [
+  ["session", "Session numbers"],
+  ["progress", "This map against your average"],
+  ["loot", "Loot by category"],
+  ["drops", "Last valuable drops"],
+];
+
+const look = (id: Theme, label: string, now: Theme) =>
+  `<button class="look ${id}" data-do="theme" data-id="${id}" aria-pressed="${id === now}"><i></i>${label}</button>`;
+
+const line = (label: string, control: string, hint = "") =>
+  `<div class="line"><div><span>${label}</span>${hint ? `<small>${hint}</small>` : ""}</div>${control}</div>`;
+
+const switched = (id: string, label: string, on: boolean, hint = "") =>
+  `<label class="line"><div><span>${label}</span>${hint ? `<small>${hint}</small>` : ""}</div><input type="checkbox" role="switch" data-in="${id}"${on ? " checked" : ""}></label>`;
+
+const range = (id: string, label: string, now: number, [min, max, step]: [number, number, number]) =>
+  line(label, `<span class="size"><input type="range" min="${min}" max="${max}" step="${step}" data-in="${id}" value="${now}" aria-label="${label}"><output>${now}%</output></span>`);
+
+const bytes = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+/** The settings after a control was used; `null` when it sets nothing. */
+export function changed(s: Settings, id: string, value: string, checked: boolean): Partial<Settings> | null {
+  if (id.startsWith("part-")) return { overlayParts: { ...s.overlayParts, [id.slice(5)]: checked } };
+  switch (id) {
+    case "animations":
+    case "overlay":
+    case "autoStart":
+    case "overlayValuableOnly":
+      return { [id]: checked };
+    case "feed":
+      return { overlayParts: { ...s.overlayParts, feed: checked } };
+    case "size":
+      return { overlayScale: Number(value) / 100 };
+    case "opacity":
+      return { overlayOpacity: Number(value) / 100 };
+    case "valuableFrom": {
+      const from = Number(value);
+      return value.trim() && from >= 1 && from <= 1e6 ? { valuableFrom: from } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+export function settingsPage(app: App, check: () => FolderCheck): Page {
+  let storage: Storage | null = null;
+  let exported = "";
+  return {
+    async load() {
+      storage = await app.call<Storage>("get_storage").catch(() => null);
+    },
+    html() {
+      const s = app.settings;
+      const usable = app.state.setup.kind === "ready";
+      const problem = folderProblem[check()];
+      const expanded = s.overlayMode === "expanded";
+      return `${head("Settings", "Changes are saved as you make them.")}<div class="scroll page" data-k="settings"><div class="sets">
+        ${part("General", `${line("LocalExile folder", button("folder", "Change folder"), `<span class="path" title="${esc(s.folder ?? "")}">${esc(s.folder ?? "None chosen")}</span>`)}
+          ${problem ? `<p class="bad">${esc(problem)}</p>` : ""}${line("Version", `<span class="soft">${version}</span>`)}`)}
+        ${part("Appearance", `<div class="looks">${look("red", "Red", s.theme)}${look("stars", "Stars", s.theme)}</div>
+          ${switched("animations", "Animations", s.animations, "Embers, glows and the painting that leans away from the cursor")}`)}
+        ${part("Overlay", `${switched("overlay", "Show the overlay in the game", s.overlay, "Needs the game in windowed or borderless mode. Clicks go through it.")}
+          ${line("Mode", tabs("overlay-mode", s.overlayMode, [["compact", "Compact"], ["expanded", "Expanded"]], "Overlay mode"), expanded ? "The map and its loot, with a panel for the session under it" : "The map's time and value, with the session in small")}
+          ${range("size", "Size", Math.round(s.overlayScale * 100), [80, 150, 5])}
+          ${range("opacity", "Opacity", Math.round(s.overlayOpacity * 100), [40, 100, 5])}
+          <div class="group"${expanded ? "" : " hidden"}><p class="soft">In the expanded panel</p>${PARTS.map(([id, label]) => toggle(`part-${id}`, label, s.overlayParts[id])).join("")}</div>
+          ${switched("feed", "Tell each pickup", s.overlayParts.feed, "Items slide in under the overlay for 8 seconds")}
+          ${switched("overlayValuableOnly", "Only valuable pickups", s.overlayValuableOnly)}
+          ${line("Place", `<span class="row">${button("move-overlay", "Move it")}${button("reset-overlay", "Back to the top", "quiet")}</span>`)}`)}
+        ${part("Tracking", `${switched("autoStart", "Start a session by itself", s.autoStart, "When you enter a map and none is running")}
+          <p class="soft wrap"><b>Counted:</b> items you pick up from the ground in maps.</p>
+          <p class="soft wrap"><b>Not counted:</b> gold, quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and items picked up by pets.</p>`)}
+        ${part("Pricing", `${line("Write values in", tabs("currency", s.currency, [["auto", "Both"], ["chaos", "Chaos"], ["divine", "Divine"]], "Currency"), s.currency === "auto" ? "Divine Orbs from one of them up, Chaos Orbs below" : "")}
+          <label class="line"><div><span>Valuable from</span><small>Lit in tables, shown among the valuable drops</small></div><span class="size"><input type="number" min="1" max="1000000" step="5" data-in="valuableFrom" value="${s.valuableFrom}"><output>chaos</output></span></label>
+          <p class="soft wrap">Prices come from the Currency Exchange through the Live Economy mod. Uniques, rares and gems are not traded there, so they are listed without a price.</p>`)}
+        ${part("Data storage", `${usable && storage ? `${line("Saved", `<span class="soft">${bytes(storage.size)}</span>`, `${plural(storage.sessions, "session")}, ${plural(storage.maps, "map")}, ${count(storage.pickups)} pickups`)}
+          ${line("Where", "", `<span class="path" title="${esc(storage.dir)}">${esc(storage.dir)}</span>`)}
+          ${line("All loot as a table", button("export", "Export CSV"), exported ? `Saved as ${esc(exported)}` : "Opens in Excel and other spreadsheets")}` : `<p class="nothing">Nothing is saved yet.</p>`}`)}
+        </div></div>`;
+    },
+    async act(what, b) {
+      const id = b.dataset.id;
+      switch (what) {
+        case "overlay-mode":
+          app.change({ overlayMode: id as OverlayMode });
+          return true;
+        case "currency":
+          app.change({ currency: id as Currency });
+          return true;
+        case "reset-overlay":
+          await app.call("reset_overlay");
+          return true;
+        case "export":
+          exported = (await app.call<string | null>("export_loot")) ?? exported;
+          app.redraw();
+          return true;
+        default:
+          return false;
+      }
+    },
+    input(c) {
+      const next = changed(app.settings, c.dataset.in!, c.value, (c as HTMLInputElement).checked);
+      if (next) app.change(next);
+    },
+  };
+}

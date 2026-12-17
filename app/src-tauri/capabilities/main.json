@@ -26,6 +26,14 @@
     "allow-get-settings",
     "allow-save-settings",
     "allow-pick-folder",
-    "allow-move-overlay"
+    "allow-move-overlay",
+    "allow-reset-overlay",
+    "allow-get-runs",
+    "allow-get-loot",
+    "allow-get-finds",
+    "allow-get-prices",
+    "allow-get-stash",
+    "allow-get-storage",
+    "allow-export-loot"
   ]
 }

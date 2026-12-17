@@ -43,7 +43,7 @@ fn look(now: i64, play: impl FnOnce(&mut Player)) -> (SessionView, OverlayView) 
     let mut e = desk.engine();
     e.poll().unwrap();
     let now = at(now);
-    (session(e.store(), e.data(), 1, now, DIV).unwrap().unwrap(), overlay(e.store(), e.data(), now, DIV).unwrap().unwrap())
+    (session(e.store(), e.data(), 1, now, DIV).unwrap().unwrap(), overlay(e.store(), e.data(), now, DIV, 20.0).unwrap().unwrap())
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn no_overlay_without_a_session() {
     let desk = played_live();
     let mut e = desk.engine();
     e.end_session(at(9999)).unwrap();
-    assert!(overlay(e.store(), e.data(), at(9999), DIV).unwrap().is_none());
+    assert!(overlay(e.store(), e.data(), at(9999), DIV, 20.0).unwrap().is_none());
     assert!(session(e.store(), e.data(), 77, at(0), DIV).unwrap().is_none());
 }
 
@@ -230,6 +230,164 @@ fn a_question_tells_how_long_ago() {
     e.poll().unwrap();
     let v = session(e.store(), e.data(), 2, at(50_000), DIV).unwrap().unwrap();
     assert_eq!(v.asks_about, Some(Question { hours_ago: 11 }));
+}
+
+fn rates() -> Prices {
+    let mut p = Prices::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/rates.json").into());
+    p.refresh();
+    p
+}
+
+/// Two sessions: Dunes with a Divine Orb two hours before the prices, Strand and Dunes after them.
+fn two_sessions(p: &mut Player, e: &mut crate::engine::Engine) {
+    p.enter(-7200, "MapWorldsDunes", 1);
+    p.pick(-7100, &format!("{C}CurrencyModValues"), 1, "normal"); // 350 c then
+    p.leave(-7000);
+    e.poll().unwrap();
+    p.enter(-6999, "Hideout1", 1);
+    p.leave(-1);
+    e.poll().unwrap();
+    e.end_session(at(-6990)).unwrap();
+    p.enter(0, "MapWorldsStrand", 2);
+    p.pick(5, &format!("{C}CurrencyModValues"), 2, "normal");
+    p.pick(6, "Metadata/Items/Belts/Belt3", 1, "unique");
+    p.pick(7, "Metadata/Items/Scarabs/ScarabAbyssNew1", 1, "normal"); // traded, but without a price
+    p.leave(50);
+    p.enter(51, "Hideout1", 1);
+    p.leave(59);
+    p.enter(60, "MapWorldsDunes", 3);
+    p.pick(65, &format!("{C}CurrencyRerollRare"), 30, "normal");
+    e.poll().unwrap();
+}
+
+#[test]
+fn what_is_known_about_a_price() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    two_sessions(&mut Player(&desk, "", 0), &mut e);
+    let of = |id| session(e.store(), e.data(), id, at(100), DIV).unwrap().unwrap();
+    assert_eq!(of(1).maps[0].drops[0].worth, Worth::Older, "the hour between two known ones");
+    assert_eq!(
+        of(2).maps[0].drops.iter().map(|d| d.worth).collect::<Vec<_>>(),
+        [Worth::Market, Worth::Untraded, Worth::Unpriced]
+    );
+}
+
+#[test]
+fn a_map_tells_when_it_began_and_ended() {
+    let (v, _) = look(130, |p| {
+        p.enter(0, "MapWorldsDunes", 1);
+        p.leave(50);
+        p.enter(60, "Hideout1", 1);
+        p.leave(70);
+        p.enter(70, "MapWorldsDunes", 1);
+        p.leave(90);
+        p.enter(91, "Hideout1", 1);
+        p.leave(99);
+        p.enter(100, "MapWorldsStrand", 2);
+    });
+    assert_eq!((v.maps[0].started, v.maps[0].ended), (at(0), Some(at(90))));
+    assert_eq!((v.maps[1].started, v.maps[1].ended), (at(100), None));
+}
+
+#[test]
+fn loot_of_all_sessions_by_kind() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    two_sessions(&mut Player(&desk, "", 0), &mut e);
+    let l = loot(e.store(), e.data(), &rates(), at(100), &Scope::default()).unwrap();
+    let div = &l.rows[0];
+    assert_eq!((div.category, div.count, div.picks, div.maps), (Category::Currency, 3, 2, 2));
+    assert_eq!(div.chaos, Some(3.0 * 368.4), "the old one is carried over to today: it was one Divine Orb then, too");
+    assert_eq!((div.unit, div.now, div.last), (Some(368.4), Some(368.4), at(5)));
+    assert_eq!((l.market, l.older), (2.0 * 368.4 + 30.0, 368.4));
+    assert_eq!((l.unpriced, l.untraded, l.maps), (1, 1, 3));
+    assert_eq!(l.rows.iter().filter(|r| r.chaos.is_none()).count(), 2, "listed, without a value");
+
+    let of = |scope: Scope| loot(e.store(), e.data(), &rates(), at(100), &scope).unwrap();
+    assert_eq!(of(Scope { session: Some(1), map: None }).rows.len(), 1);
+    assert_eq!(of(Scope { session: None, map: Some("Dunes".into()) }).maps, 2);
+    assert_eq!(of(Scope { session: Some(2), map: Some("Dunes".into()) }).rows[0].count, 30);
+    assert!(of(Scope { session: Some(9), map: None }).rows.is_empty());
+}
+
+#[test]
+fn every_map_and_every_find() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    two_sessions(&mut Player(&desk, "", 0), &mut e);
+    let all = runs(e.store(), e.data(), at(100), DIV).unwrap();
+    assert_eq!(
+        all.iter().map(|r| (r.session, r.name.as_str(), r.items, r.seconds, r.live)).collect::<Vec<_>>(),
+        [(1, "Dunes", 1, 200, false), (2, "Strand", 3, 50, false), (2, "Dunes", 1, 40, true)]
+    );
+    assert_eq!(all[1].best.as_ref().unwrap().count, 2, "a stack as it lay there");
+    let orb = format!("{C}CurrencyModValues");
+    let of = |rarity, session| finds(e.store(), e.data(), at(100), DIV, &orb, &orb, rarity, session).unwrap();
+    assert_eq!(of(Rarity::Normal, Some(1)).len(), 1, "of that session alone");
+    assert!(of(Rarity::Rare, None).is_empty());
+    let found = of(Rarity::Normal, None);
+    assert_eq!(
+        found.iter().map(|f| (f.session, f.map.as_str(), f.count)).collect::<Vec<_>>(),
+        [(2, "Strand", 2), (1, "Dunes", 1)]
+    );
+}
+
+#[test]
+fn history_rows_carry_their_numbers() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    two_sessions(&mut Player(&desk, "", 0), &mut e);
+    e.end_session(at(100)).unwrap();
+    let h = history(e.store(), e.data(), DIV).unwrap();
+    assert_eq!((h[0].maps, h[0].items, h[0].ended), (2, 4, at(100)));
+    assert_eq!(h[0].split, [2.0 * 368.4 + 30.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+}
+
+#[test]
+fn the_export_has_a_line_for_every_pickup() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    two_sessions(&mut Player(&desk, "", 0), &mut e);
+    e.rename(1, "=1+1").unwrap();
+    e.rename(2, "Strand, \"fast\"").unwrap();
+    let mut out = Vec::new();
+    export(e.store(), e.data(), at(100), &mut out).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(text.starts_with('\u{feff}'), "or Excel reads other letters");
+    assert!(text.contains("1,\"'=1+1\","), "a name is no formula: {text}");
+    assert_eq!(text.lines().count(), 1 + 5);
+    assert!(text.contains("2,\"Strand, \"\"fast\"\"\",\"Strand\",false,"), "{text}");
+    assert!(text.lines().nth(3).unwrap().ends_with(",unique,unique,1,,,untraded"), "{text}");
+}
+
+#[test]
+fn the_overlay_knows_the_session_behind_the_map() {
+    let (_, o) = look(160, |p| {
+        p.enter(0, "MapWorldsStrand", 1);
+        p.pick(2, &format!("{C}CurrencyRerollRare"), 50, "normal");
+        p.pick(3, &format!("{C}CurrencyRerollRare"), 2, "normal");
+        p.line(99, "completed", "");
+        p.leave(100);
+        p.enter(101, "Hideout1", 1);
+        p.leave(109);
+        p.enter(110, "MapWorldsDunes", 2);
+        p.pick(120, &format!("{C}CurrencyRerollRare"), 5, "normal");
+    });
+    assert_eq!((o.items, o.session.items, o.session.completed, o.session.seconds), (1, 3, 1, 150));
+    assert_eq!(o.session.average, Some(Average { chaos: Some(52.0), seconds: 100 }), "without the open map");
+    assert_eq!(o.session.chaos, Some(57.0));
+    assert_eq!(o.split, [Part { category: Category::Currency, chaos: 5.0 }]);
+    assert_eq!(o.valuable.iter().map(|d| d.count).collect::<Vec<_>>(), [50], "only from 20 c up");
+}
+
+#[test]
+fn maps_without_any_price_have_no_average_value() {
+    let desk = played_live();
+    let e = desk.engine();
+    let mut s = session(e.store(), e.data(), 1, e.last_line().unwrap(), DIV).unwrap().unwrap();
+    s.maps.iter_mut().for_each(|m| (m.chaos, m.live) = (None, false));
+    assert_eq!(overlay_of(&s, 20.0).session.average.unwrap().chaos, None);
 }
 
 /// The frontend's tests draw these files. `TRACKER_UPDATE_FIXTURES=1` writes them again.
@@ -248,7 +406,14 @@ fn views_match_the_fixtures() {
     };
     let now = e.last_line().unwrap() + 1000;
     check("session", serde_json::to_value(session(e.store(), e.data(), 1, now, DIV).unwrap()).unwrap());
+    check("overlay", serde_json::to_value(overlay(e.store(), e.data(), now, DIV, 20.0).unwrap()).unwrap());
     e.end_session(now).unwrap();
     assert_eq!(last_saved(e.store(), e.data(), DIV).unwrap().as_ref(), history(e.store(), e.data(), DIV).unwrap().first());
     check("history", serde_json::to_value(history(e.store(), e.data(), DIV).unwrap()).unwrap());
+    check("runs", serde_json::to_value(runs(e.store(), e.data(), now, DIV).unwrap()).unwrap());
+    let all = loot(e.store(), e.data(), &rates(), now, &Scope::default()).unwrap();
+    check("loot", serde_json::to_value(all).unwrap());
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("stash-1234abcd.json"), include_str!("../../../../fixtures/stash.json")).unwrap();
+    check("stash", serde_json::to_value(crate::stash::stashes(dir.path(), e.data(), &rates(), now)).unwrap());
 }

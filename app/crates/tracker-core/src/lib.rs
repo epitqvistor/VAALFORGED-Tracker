@@ -7,5 +7,6 @@ pub mod gamedata;
 pub mod prices;
 pub mod reader;
 pub mod rules;
+pub mod stash;
 pub mod store;
 pub mod views;

@@ -20,8 +20,10 @@ interface Place {
   x: number;
   y: number;
   stars: boolean;
-  /** The painting fills the whole window. */
-  large: boolean;
+  /** The size of the glow around the heart: everything is spread in measure of it. */
+  size: number;
+  /** Where the painting ends. */
+  bottom: number;
 }
 
 export class Particles {
@@ -34,7 +36,7 @@ export class Particles {
       const speed = 60 + Math.random() * 260;
       const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
       this.all.push({
-        x: x + cos * 50, y: y + sin * 50, vx: cos * speed, vy: sin * speed * 0.8 - 40,
+        x: x + cos * 40, y: y + sin * 40, vx: cos * speed, vy: sin * speed * 0.8 - 40,
         size: 0.8 + Math.random() * 1.8, age: 0, life: 0.7 + Math.random() * 1.1, phase: 0, spark: true,
       });
     }
@@ -69,8 +71,8 @@ export class Particles {
       const glow = Math.sin(Math.PI * (p.spark ? 0.5 + part / 2 : part));
       const twinkle = at.stars && !p.spark ? 0.55 + 0.45 * Math.sin(this.time / 0.26 + p.phase) : 0.9;
       // Clear of the numbers on the left and of the panel below.
-      const left = within((p.x - at.x + 546) / 260);
-      const below = at.large ? 1 : within((500 - p.y) / 90);
+      const left = within((p.x - at.x) / (at.size * 0.4) + 2);
+      const below = within((at.bottom - p.y) / 90);
       const alpha = glow * twinkle * left * below;
       if (alpha <= 0) continue;
       dot(p, p.size * 4, at.stars ? "#8fc4ff" : "#ff5a1e", alpha * 0.28);
@@ -81,12 +83,11 @@ export class Particles {
 
 const within = (x: number) => Math.max(0, Math.min(1, x));
 
-function drifting({ x, y, stars, large }: Place): Particle {
-  const wide = large ? 1.5 : 1;
+function drifting({ x, y, stars, size, bottom }: Place): Particle {
   const random = (from: number, span: number) => from + Math.random() * span;
   return {
-    x: x + random(-450, 900) * wide,
-    y: stars ? random(0, large ? 800 : 470) : y + random(0, 200) * wide,
+    x: x + random(-0.75, 1.5) * size,
+    y: stars ? random(0, bottom) : y + random(0, 0.4) * size,
     vx: stars ? random(3, 5) : random(-9, 18),
     vy: stars ? random(-3, 2) : random(-48, 34),
     size: random(0.5, 1.5),
@@ -105,6 +106,7 @@ export interface Motion {
 export function startMotion(scene: HTMLElement): Motion {
   const canvas = $<HTMLCanvasElement>("canvas", scene);
   const heart = $(".heart", scene);
+  const art = $(".art", scene);
   const g = canvas.getContext("2d");
   const particles = new Particles();
   let frame = 0;
@@ -114,7 +116,8 @@ export function startMotion(scene: HTMLElement): Motion {
     x: heart.offsetLeft + heart.offsetWidth / 2,
     y: heart.offsetTop + heart.offsetHeight / 2,
     stars: document.documentElement.classList.contains("stars"),
-    large: scene.parentElement?.classList.contains("full") ?? false,
+    size: heart.offsetWidth,
+    bottom: art.offsetTop + art.offsetHeight,
   });
 
   const tick = (now: number) => {

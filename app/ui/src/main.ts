@@ -1,39 +1,37 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { AppState, FolderCheck, HistoryRow, MapView, SessionView, Settings, Theme } from "./api";
+import type { AppState, FolderCheck, MapView, SessionView, Settings, Theme } from "./api";
 import "./base.css";
 import { $, morph, preload, watchMissingPictures } from "./dom";
+import { clock, setCurrency } from "./format";
 import { setUpFrame, windowActions, windowButtons } from "./frame";
-import { renderHistory, SavedSession } from "./history";
 import "./main.css";
 import { followCursor, startMotion } from "./motion";
-import { folderProblem, idle, notice, question } from "./notices";
-import { renderSession } from "./session";
-import { changed, settingsPage } from "./settings";
+import { notice, question, setUp } from "./notices";
+import type { App, Page, PageId } from "./page";
+import { economyPage } from "./pages/economy";
+import { historyPage } from "./pages/history";
+import { lootPage } from "./pages/loot";
+import { mapsPage } from "./pages/maps";
+import { overviewPage } from "./pages/overview";
+import { sessionPage } from "./pages/session";
+import { settingsPage } from "./pages/settings";
+import { stashPage } from "./pages/stash";
+import { startTips } from "./tips";
 
 let state: AppState;
 let settings: Settings;
 let received = 0;
-let page: "live" | "history" = "live";
-let rows: HistoryRow[] = [];
-/** The saved session being looked at, on the history page. */
-let saved: SavedSession | null = null;
-/** The map the player chose to look at; `null` follows the newest one. */
-let chosen: number | null = null;
-/** The chain stays where the player scrolled it. */
-let scrolled = false;
-let lastMap: number | undefined;
 /** What was wrong with the folder just picked. */
 let check: FolderCheck = "ok";
 
+const shell = $("#shell");
+const win = $("#win");
 const motion = startMotion($(".scene"));
 /** Rust tells when the window is hidden or the game is in front. */
 let seen = true;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const move = () => motion.setRunning(seen && settings.animations && !calm.matches);
-
-const win = $("#win");
-const dialog = $<HTMLDialogElement>("#settings");
 
 /** The session with the seconds that went by since it was sent. */
 function ticking(s: SessionView): SessionView {
@@ -47,75 +45,102 @@ function ticking(s: SessionView): SessionView {
   return { ...s, seconds: s.seconds + extra, maps };
 }
 
-const followNewest = () => {
-  if (page === "live" && chosen === null && !scrolled && state.session) $(".chain").scrollLeft = 1e6;
+const app: App = {
+  get state() {
+    return state.session ? { ...state, session: ticking(state.session) } : state;
+  },
+  get settings() {
+    return settings;
+  },
+  call: (name, args) => invoke(name, args),
+  redraw: () => draw(),
+  go: (page) => turnTo(page),
+  async open(id) {
+    await history.show(id);
+    await turnTo("history");
+  },
+  change(next) {
+    settings = { ...settings, ...next };
+    setCurrency(settings.currency);
+    move();
+    draw();
+    clearTimeout(saving);
+    saving = setTimeout(() => void invoke("save_settings", { settings }).catch(complain), 80);
+  },
 };
+let saving: ReturnType<typeof setTimeout> | undefined;
+
+const history = historyPage(app);
+const pages: Record<PageId, Page> = {
+  overview: overviewPage(app),
+  session: sessionPage(app),
+  maps: mapsPage(app),
+  loot: lootPage(app),
+  stash: stashPage(app),
+  economy: economyPage(app),
+  history,
+  settings: settingsPage(app, () => check),
+};
+let page: PageId = "overview";
+
+const LEFT: [PageId, string][] = [["overview", "Overview"], ["session", "Session"], ["maps", "Maps"], ["loot", "Loot"]];
+const RIGHT: [PageId, string][] = [["stash", "Stash"], ["economy", "Economy"], ["history", "History"]];
 
 function draw(): void {
   if (!state) return;
   const usable = state.setup.kind === "ready";
-  const tab = (id: string, label: string) =>
-    `<button data-do="${id}"${page === id ? ' aria-current="page"' : ""}>${label}</button>`;
-  morph($("#top"), `<nav class="nav">${usable ? tab("live", "Current session") + tab("history", "History") : ""}</nav><div class="ctl">${windowButtons}</div>`);
-  $("#shell").classList.toggle("full", !usable || (page === "live" && !state.session));
+  const on = usable || page === "settings" ? page : null;
+  const tab = ([id, label]: [PageId, string]) => `<button data-do="go" data-id="${id}"${on === id ? ' aria-current="page"' : ""}>${label}</button>`;
+  morph($("#top"), `<nav aria-label="Pages">${usable ? `<div>${LEFT.map(tab).join("")}</div><div>${RIGHT.map(tab).join("")}</div>` : ""}</nav><div class="ctl">${windowButtons(on === "settings")}</div>`);
+  morph(win, on ? pages[on].html() : setUp(state, check));
+  shell.dataset.page = on ?? "setup";
+  shell.classList.toggle("full", !!win.querySelector(":scope > .empty") && !win.querySelector(":scope > .strip"));
   document.documentElement.classList.toggle("bare", !usable);
 
-  const asks = usable && page === "live" ? state.session?.asksAbout : null;
+  const asks = usable ? state.session?.asksAbout : null;
   morph($("#note"), asks ? question(asks.hoursAgo) : usable && state.notice ? notice(state.notice) : "");
+  settleTip();
+}
 
-  if (!usable) morph(win, idle(state, check));
-  else if (saved) saved.draw();
-  else if (page === "history") renderHistory(win, rows);
-  else if (!state.session) morph(win, idle(state));
-  else {
-    const s = ticking(state.session);
-    const newest = s.maps.at(-1)?.id;
-    renderSession(win, s, chosen ?? newest ?? 0, { actions: `<button class="cta" data-do="end">End session</button>` });
-    if (newest !== lastMap) {
-      lastMap = newest;
-      followNewest();
-    }
+const settleTip = startTips(shell);
+
+/** Pages read what they show from the saved history; a burst of pickups must not read it every time. */
+const FRESH = 4000;
+let loading = false;
+let loadedAt = 0;
+let stale: ReturnType<typeof setTimeout> | undefined;
+async function load(): Promise<void> {
+  const now = page;
+  clearTimeout(stale);
+  stale = undefined;
+  if (!pages[now].load || state.setup.kind !== "ready") return;
+  loading = true;
+  try {
+    await pages[now].load!();
+  } finally {
+    loading = false;
+    loadedAt = performance.now();
   }
+  if (page === now) draw();
+}
+/** Something new was saved: the open page shows it soon. */
+function refresh(): void {
+  if (stale !== undefined || loading || !pages[page].load || !seen) return;
+  stale = setTimeout(() => void load().catch(complain), Math.max(0, FRESH - (performance.now() - loadedAt)));
 }
 
 /** Another page starts from scratch, so nothing of the old one shows through. */
-function turnTo(next: typeof page): void {
+async function turnTo(next: PageId): Promise<void> {
+  const other = next !== page;
   page = next;
-  saved = null;
-  lastMap = undefined;
-  win.replaceChildren();
+  if (other) win.replaceChildren();
+  await load();
   draw();
 }
-
-async function showHistory(): Promise<void> {
-  rows = await invoke<HistoryRow[]>("get_history");
-  turnTo("history");
-}
-
-async function open(id: number): Promise<void> {
-  const view = await invoke<SessionView>("get_session", { id });
-  saved = new SavedSession(view, win, invoke, () => void showHistory());
-  win.replaceChildren();
-  draw();
-  const chain = $(".chain");
-  const node = chain.querySelector<HTMLElement>("[aria-pressed=true]");
-  if (node) chain.scrollLeft = node.offsetLeft - chain.clientWidth / 2 + node.offsetWidth / 2;
-}
-
-const drawSettings = () => morph(dialog, settingsPage(settings, folderProblem[check]));
 
 async function setTheme(theme: Theme): Promise<void> {
   await preload(theme);
   document.documentElement.classList.toggle("stars", theme === "stars");
-}
-
-let saving: ReturnType<typeof setTimeout> | undefined;
-function change(next: Settings): void {
-  settings = next;
-  move();
-  drawSettings();
-  clearTimeout(saving);
-  saving = setTimeout(() => void invoke("save_settings", { settings }), 80);
 }
 
 async function pickFolder(): Promise<void> {
@@ -124,105 +149,110 @@ async function pickFolder(): Promise<void> {
   check = answer;
   // Every picture comes from that folder, so the page starts again with the new ones.
   if (check === "ok") location.reload();
-  else {
-    drawSettings();
-    draw();
-  }
+  else draw();
 }
 
 const actions: Record<string, (button: HTMLElement) => unknown> = {
   ...windowActions,
-  live: () => turnTo("live"),
-  history: showHistory,
-  open: (b) => open(Number(b.dataset.k)),
-  map: (b) => {
-    const id = Number(b.dataset.k);
-    chosen = id === state.session?.maps.at(-1)?.id ? null : id;
-    if (chosen === null) scrolled = false;
-    draw();
+  go: (b) => {
+    // The tab of the open page leads back to its first view.
+    if (b.dataset.id === page) while (pages[page].escape?.());
+    return turnTo(b.dataset.id as PageId);
   },
+  session: () => turnTo("session"),
+  open: (b) => app.open(Number(b.dataset.k)),
   start: () => invoke("start_session"),
   end: () => invoke("end_session"),
   continue: () => invoke("answer_question", { keepGoing: true }),
   separate: () => invoke("answer_question", { keepGoing: false }),
   folder: pickFolder,
-  settings: async () => {
-    settings = await invoke<Settings>("get_settings");
-    check = "ok";
-    drawSettings();
-    dialog.showModal();
-  },
   "move-overlay": () => invoke("move_overlay"),
-  "close-settings": () => dialog.close(),
   theme: async (b) => {
-    const theme = b.dataset.theme as Theme;
-    change({ ...settings, theme });
+    const theme = b.dataset.id as Theme;
+    app.change({ theme });
     await setTheme(theme);
   },
 };
 
 const accept = (next: AppState) => {
-  if (next.session?.id !== state?.session?.id) {
-    chosen = null;
-    scrolled = false;
-    lastMap = undefined;
-  }
+  // Another session, or one saved or renamed: what a page has loaded no longer holds.
+  const other = !!state && (next.session?.id !== state.session?.id || next.lastSaved?.id !== state.lastSaved?.id || next.lastSaved?.name !== state.lastSaved?.name || (page === "stash" && next.stash !== state.stash));
   state = next;
   received = performance.now();
   draw();
+  if (other) void load().catch(complain);
+  else refresh();
 };
 
 /** Something the player asked for did not work: say so where the notices are. */
 const complain = (e: unknown) => {
-  if (state) accept({ ...state, notice: { kind: "problem", text: String(e) } });
+  if (!state) return;
+  state = { ...state, notice: { kind: "problem", text: String(e) } };
+  draw();
 };
 
-watchMissingPictures();
-document.addEventListener("click", async (e) => {
-  const on = e.target as Element;
-  if (on === dialog) return dialog.close(); // the dimmed page around it
-  const button = on.closest<HTMLElement>("[data-do]");
-  if (!button) return;
+async function run(button: HTMLElement): Promise<void> {
   const what = button.dataset.do!;
   try {
-    if (saved && win.contains(button) && (await saved.act(what, button))) return;
+    if (win.contains(button) && page in pages && (state.setup.kind === "ready" || page === "settings")) {
+      const own = await pages[page].act?.(what, button);
+      if (own !== false && own !== undefined) return;
+    }
     await actions[what]?.(button);
   } catch (problem) {
     complain(problem);
   }
+}
+
+watchMissingPictures();
+document.addEventListener("click", (e) => {
+  const button = (e.target as Element).closest<HTMLElement>("[data-do]");
+  if (button) void run(button);
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && (e.target as Element).matches(".rename")) $('[data-do="save-name"]').click();
-  if (e.key === "Escape" && !dialog.open && !saved?.escape() && saved) void showHistory().catch(complain);
+  const on = e.target as HTMLElement;
+  if (e.key === "Enter" && on.matches(".rename")) $('[data-do="save-name"]').click();
+  else if ((e.key === "Enter" || e.key === " ") && on.matches("tr[data-do]")) {
+    e.preventDefault();
+    void run(on);
+  } else if (e.key === "Escape") {
+    // First whatever is being searched for, then the page steps back.
+    if (on instanceof HTMLInputElement && on.type === "search" && on.value) return;
+    pages[page].escape?.();
+  }
 });
-dialog.addEventListener("input", (e) => change(changed(settings, e.target as HTMLInputElement)));
-document.addEventListener(
-  "wheel",
-  (e) => {
-    const chain = (e.target as Element).closest(".chain");
-    if (!chain || e.ctrlKey) return;
-    chain.scrollLeft += e.deltaY || e.deltaX;
-    scrolled = chain.scrollLeft + chain.clientWidth < chain.scrollWidth - 4;
-  },
-  { passive: true },
-);
+document.addEventListener("input", (e) => {
+  const control = e.target as HTMLInputElement | HTMLSelectElement;
+  if (win.contains(control) && control.dataset.in) void Promise.resolve(pages[page].input?.(control)).catch(complain);
+});
 
 settings = await invoke<Settings>("get_settings");
+setCurrency(settings.currency);
 await setTheme(settings.theme);
 await listen<AppState>("state", (e) => accept(e.payload));
+await listen<Settings>("settings", (e) => {
+  settings = e.payload;
+  draw();
+});
 await listen<number | null>("looted", (e) => motion.loot(e.payload));
 await listen<boolean>("motion", (e) => {
   seen = e.payload;
   move();
+  if (seen) refresh();
 });
 calm.addEventListener("change", move);
-followCursor($("#shell"), $(".scene"));
+followCursor(shell, $(".scene"));
 move();
 accept(await invoke<AppState>("get_state"));
-setUpFrame(() => {
-  draw();
-  followNewest();
-});
-setInterval(() => seen && page === "live" && state.session?.maps.some((m) => m.live) && draw(), 1000);
+await load().catch(complain);
+setUpFrame(draw);
+
+// Only the clocks move every second; the numbers that follow from them every ten.
+let beat = 0;
+setInterval(() => {
+  if (!seen || !state.session?.maps.some((m) => m.live)) return;
+  if (++beat % 10 === 0 && (page === "overview" || page === "session") && !win.contains(document.activeElement?.closest("input") ?? null)) return draw();
+  for (const el of win.querySelectorAll<HTMLElement>("[data-live]")) el.textContent = clock((Date.now() - Number(el.dataset.live)) / 1000);
+}, 1000);
 await document.fonts.ready;
 await invoke("ready");

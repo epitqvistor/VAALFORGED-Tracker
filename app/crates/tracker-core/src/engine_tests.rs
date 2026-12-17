@@ -264,6 +264,59 @@ fn a_history_of_a_newer_version_is_refused() {
     assert!(matches!(opened, Err(EngineError::Newer)));
 }
 
+/// What version 0.1 wrote stays readable, with every value as it was.
+#[test]
+fn a_history_of_version_1_is_kept() {
+    let desk = played_live();
+    let before = desk.rows("select id, run, t, base, name, count, rarity, chaos, divine from pickups order by id");
+    desk.db().execute_batch("alter table pickups drop column priced; pragma user_version = 1").unwrap();
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    assert_eq!(desk.rows("select id, run, t, base, name, count, rarity, chaos, divine from pickups order by id"), before);
+    assert_eq!(desk.rows("select distinct priced from pickups"), [[Value::Null]]);
+    let copy = Connection::open(desk.0.path().join("history-v1.db")).unwrap();
+    assert_eq!(copy.query_row("select count(*) from pickups", [], |r| r.get::<_, i64>(0)).unwrap(), 9);
+    assert_eq!(copy.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)).unwrap(), 1);
+    drop(e);
+    desk.engine(); // and opens again
+}
+
+#[test]
+fn a_broken_copy_of_version_1_is_replaced() {
+    let desk = played_live();
+    desk.db().execute_batch("alter table pickups drop column priced; pragma user_version = 1").unwrap();
+    let copy = desk.0.path().join("history-v1.db");
+    fs::write(&copy, "half a file").unwrap();
+    desk.engine();
+    let db = Connection::open(copy).unwrap();
+    assert_eq!(db.query_row("select count(*) from pickups", [], |r| r.get::<_, i64>(0)).unwrap(), 9);
+    assert!(!fs::read_dir(desk.0.path()).unwrap().flatten().any(|f| f.file_name().to_string_lossy().ends_with(".tmp")));
+}
+
+#[test]
+fn two_starts_at_once_bring_the_history_up_to_date_once() {
+    for _ in 0..10 {
+        let desk = played_live();
+        desk.db().execute_batch("alter table pickups drop column priced; pragma user_version = 1").unwrap();
+        // The second one finds the version changed between its look and its turn.
+        let path = desk.0.path().join("history.db");
+        let opened = std::thread::scope(|s| {
+            let both =
+                [s.spawn(|| crate::store::Store::open(&path).map(drop)), s.spawn(|| crate::store::Store::open(&path).map(drop))];
+            both.map(|t| t.join().unwrap())
+        });
+        assert!(opened.iter().all(Result::is_ok), "{opened:?}");
+    }
+}
+
+#[test]
+fn a_price_is_stored_with_how_sure_it_is() {
+    let desk = played_live();
+    let priced = |name: &str| desk.rows(&format!("select distinct priced from pickups where name = '{name}'"));
+    assert_eq!(priced("Divine Orb"), [[Value::Text("market".into())]]);
+    assert_eq!(priced("Headhunter"), [[Value::Null]]);
+}
+
 #[test]
 fn another_localexile_folder_does_not_count_old_events_twice() {
     let desk = played_live();

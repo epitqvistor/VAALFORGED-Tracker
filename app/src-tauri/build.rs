@@ -15,6 +15,16 @@ const COMMANDS: &[&str] = &[
     "move_overlay",
     "overlay_ready",
     "finish_moving",
+    "get_runs",
+    "get_loot",
+    "get_finds",
+    "get_prices",
+    "get_stash",
+    "get_storage",
+    "export_loot",
+    "reset_overlay",
+    "overlay_height",
+    "change_overlay",
 ];
 
 fn main() {

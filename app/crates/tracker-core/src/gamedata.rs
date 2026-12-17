@@ -1,13 +1,34 @@
 //! Names and pictures from LocalExile's `client.db`, opened read only and read once.
 
+use crate::events::Rarity;
 use crate::rules::{AreaKind, Areas};
 use rusqlite::{Connection, OpenFlags};
-use std::collections::HashMap;
+use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 #[derive(Debug, thiserror::Error)]
 #[error("cannot read client.db: {0}")]
 pub struct DataError(#[from] rusqlite::Error);
+
+/// The order is the one the windows list them in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Category {
+    Currency,
+    Scarab,
+    Card,
+    /// Maps, and the fragments and other things that open one.
+    Map,
+    Unique,
+    Rare,
+    Other,
+}
+
+impl Category {
+    pub const ALL: [Category; 7] =
+        [Category::Currency, Category::Scarab, Category::Card, Category::Map, Category::Unique, Category::Rare, Category::Other];
+}
 
 struct Area {
     name: String,
@@ -19,6 +40,10 @@ pub struct GameData {
     areas: HashMap<String, Area>,
     icons: HashMap<String, String>,
     words: HashMap<u32, String>,
+    /// The item class of a base type.
+    classes: HashMap<String, String>,
+    /// What the Currency Exchange lists.
+    traded: HashSet<String>,
 }
 
 impl GameData {
@@ -47,7 +72,12 @@ impl GameData {
             "select b.Id, v.DDSFile from BaseItemTypes b join ItemVisualIdentity v on v._row = b.ItemVisualIdentity where v.DDSFile <> ''",
         )?;
         let words = pairs(&db, "select HASH32, Text from Words where Text <> ''")?;
-        Ok(GameData { areas, icons, words })
+        let classes = pairs(&db, "select b.Id, c.Id from BaseItemTypes b join ItemClasses c on c._row = b.ItemClassesKey")?;
+        let traded = db
+            .prepare("select b.Id from CurrencyExchange e join BaseItemTypes b on b._row = e.Item")?
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(GameData { areas, icons, words, classes, traded })
     }
 
     pub fn area_name(&self, area: &str) -> Option<&str> {
@@ -62,6 +92,39 @@ impl GameData {
     /// An item's picture, by its base type.
     pub fn icon(&self, base: &str) -> Option<&str> {
         self.icons.get(base).map(String::as_str)
+    }
+
+    pub fn category(&self, base: &str, rarity: Rarity) -> Category {
+        let in_tree = |folder: &str| base.starts_with(&format!("Metadata/Items/{folder}/"));
+        if in_tree("Scarabs") {
+            return Category::Scarab;
+        }
+        let by_class = match self.classes.get(base).map(String::as_str) {
+            Some("StackableCurrency" | "Currency" | "DelveSocketableCurrency" | "DelveStackableSocketableCurrency") => {
+                Some(Category::Currency)
+            }
+            Some("DivinationCard") => Some(Category::Card),
+            Some(
+                "Map" | "MapKey" | "MapFragment" | "MiscMapItem" | "Breachstone" | "ExpeditionLogbook" | "MemoryLine"
+                | "VaultKey",
+            ) => Some(Category::Map),
+            Some(_) => None,
+            // Added by a mod, so not in client.db.
+            None if in_tree("Currency") => Some(Category::Currency),
+            None if in_tree("DivinationCards") => Some(Category::Card),
+            None if in_tree("Maps") || in_tree("MapFragments") => Some(Category::Map),
+            None => None,
+        };
+        by_class.unwrap_or(match rarity {
+            Rarity::Unique => Category::Unique,
+            Rarity::Rare => Category::Rare,
+            Rarity::Normal | Rarity::Magic => Category::Other,
+        })
+    }
+
+    /// Whether the Currency Exchange trades this at all.
+    pub fn traded(&self, base: &str) -> bool {
+        self.traded.contains(base)
     }
 
     /// A unique's name by its hash.
@@ -119,9 +182,17 @@ pub(crate) mod fixture {
                    (5,'ShaperArena','Arena',0,0,0), (6,'MapWorldsStrand','Strand',0,0,1), (7,'MapWorldsVault','Vault',0,0,1);
                  create table AtlasNode(_row integer, Id text, Area1 integer, Node_DDSFile text);
                  insert into AtlasNode values (0,'a',2,'Art/Dunes.dds'), (1,'b',null,'Art/None.dds'), (2,'c',6,'');
-                 create table BaseItemTypes(_row integer, Id text, Name text, ItemVisualIdentity integer);
-                 insert into BaseItemTypes values (0,'Metadata/Items/Currency/CurrencyModValues','Divine Orb',5), (1,'Bare','Bare',null),
-                   (2,'Metadata/Items/Belts/Belt3','Leather Belt',6);
+                 create table BaseItemTypes(_row integer, Id text, Name text, ItemVisualIdentity integer, ItemClassesKey integer);
+                 insert into BaseItemTypes values (0,'Metadata/Items/Currency/CurrencyModValues','Divine Orb',5,0), (1,'Bare','Bare',null,null),
+                   (2,'Metadata/Items/Belts/Belt3','Leather Belt',6,1), (3,'Metadata/Items/Scarabs/ScarabAbyssNew1','Abyss Scarab',null,2),
+                   (4,'Metadata/Items/MapFragments/Mortal1','Mortal Grief',null,2), (5,'Metadata/Items/Maps/MapKeyTier16','Map (Tier 16)',null,3),
+                   (6,'Metadata/Items/DivinationCards/DivinationCardDoctor','The Doctor',null,4),
+                   (7,'Metadata/Items/Currency/CurrencyAddModToRare','Exalted Orb',null,0);
+                 create table ItemClasses(_row integer, Id text, Name text);
+                 insert into ItemClasses values (0,'StackableCurrency','Stackable Currency'), (1,'Belt','Belts'), (2,'MapFragment','Map Fragments'),
+                   (3,'MapKey','Maps'), (4,'DivinationCard','Divination Cards');
+                 create table CurrencyExchange(_row integer, Item integer);
+                 insert into CurrencyExchange values (0,0), (1,3), (2,4), (3,7);
                  create table ItemVisualIdentity(_row integer, Id text, DDSFile text);
                  insert into ItemVisualIdentity values (5,'x','Art/2DItems/Currency/CurrencyModValues.dds'), (6,'y','Art/2DItems/Belts/Belt3.dds');
                  create table Words(_row integer, Text text, HASH32 integer);
@@ -134,6 +205,7 @@ pub(crate) mod fixture {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::events::Rarity;
 
     fn data() -> GameData {
         let dir = tempfile::tempdir().unwrap();
@@ -172,6 +244,37 @@ mod tests {
         assert_eq!(d.icon("Metadata/Items/Mods/added-by-a-mod"), None);
         assert_eq!(d.word(3900067093), Some("Headhunter"));
         assert_eq!(d.word(1), None);
+    }
+
+    #[test]
+    fn categories() {
+        use Rarity::{Magic, Normal, Rare, Unique};
+        let d = data();
+        let expect = [
+            ("Metadata/Items/Currency/CurrencyModValues", Normal, Category::Currency),
+            ("Metadata/Items/Scarabs/ScarabAbyssNew1", Normal, Category::Scarab),
+            ("Metadata/Items/MapFragments/Mortal1", Normal, Category::Map),
+            ("Metadata/Items/Maps/MapKeyTier16", Rare, Category::Map),
+            ("Metadata/Items/DivinationCards/DivinationCardDoctor", Normal, Category::Card),
+            ("Metadata/Items/Belts/Belt3", Unique, Category::Unique),
+            ("Metadata/Items/Belts/Belt3", Rare, Category::Rare),
+            ("Metadata/Items/Belts/Belt3", Magic, Category::Other),
+            // Items of other mods are not in client.db: their place in the game's tree tells.
+            ("Metadata/Items/Scarabs/Mods/some-mod/Scarab", Normal, Category::Scarab),
+            ("Metadata/Items/Currency/Mods/some-mod/Orb", Normal, Category::Currency),
+            ("Metadata/Items/Odd/Thing", Normal, Category::Other),
+        ];
+        for (base, rarity, category) in expect {
+            assert_eq!(d.category(base, rarity), category, "{base}");
+        }
+    }
+
+    #[test]
+    fn what_the_exchange_trades() {
+        let d = data();
+        assert!(d.traded("Metadata/Items/Currency/CurrencyModValues"));
+        assert!(!d.traded("Metadata/Items/Belts/Belt3"));
+        assert!(!d.traded("Metadata/Items/Currency/Mods/some-mod/Orb"));
     }
 
     /// LocalExile keeps it in WAL mode, where even a read-only connection makes files beside it.
@@ -220,5 +323,9 @@ mod tests {
         assert!(d.rune("MapWorldsDunes").unwrap().ends_with("Dunes.dds"));
         assert_eq!(d.word(3900067093), Some("Headhunter"));
         assert_eq!(d.icon("Metadata/Items/Currency/CurrencyModValues"), Some("Art/2DItems/Currency/CurrencyModValues.dds"));
+        assert_eq!(d.category("Metadata/Items/Scarabs/ScarabDomination4", Rarity::Normal), Category::Scarab);
+        assert_eq!(d.category("Metadata/Items/Expedition/ExpeditionLogbook", Rarity::Magic), Category::Map);
+        assert!(d.traded("Metadata/Items/Scarabs/ScarabDomination4"));
+        assert!(!d.traded("Metadata/Items/Rings/Ring15"));
     }
 }

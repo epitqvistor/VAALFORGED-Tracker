@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { clock, duration, esc, money, total, when } from "./format";
+import { change, clock, duration, esc, money, setCurrency, short, total, when } from "./format";
 
 test("money", () => {
   expect(money(900.1, 368.4)).toBe("2.4 div");
@@ -7,7 +7,7 @@ test("money", () => {
   expect(money(368.3, 368.4)).toBe("368 c");
   expect(money(6.497, 368.4)).toBe("6.5 c");
   expect(money(500, null)).toBe("500 c");
-  expect(money(12345 * 368.4, 368.4)).toBe("12,345.0 div");
+  expect(money(12345 * 368.4, 368.4)).toBe("12,345 div");
   expect(money(9.97, 368.4)).toBe("10 c");
   expect(money(0, 368.4)).toBe("0 c");
   expect(money(0.04, 368.4)).toBe("<0.1 c");
@@ -19,6 +19,23 @@ test("a total changes to Divine Orbs at one of them", () => {
   expect(total(736.8, 368.4)).toEqual({ text: "2.0", orb: "div" });
   expect(total(500, null)).toEqual({ text: "500", orb: "c" });
   expect(total(null, null)).toEqual({ text: "No price", orb: null });
+});
+
+test("values in the currency the player chose", () => {
+  setCurrency("chaos");
+  expect(money(900, 368.4)).toBe("900 c");
+  setCurrency("divine");
+  expect(money(92.1, 368.4)).toBe("0.25 div");
+  expect(money(1, 368.4)).toBe("<0.01 div");
+  expect(money(92.1, null)).toBe("92 c");
+  setCurrency("auto");
+});
+
+test("short values for an axis, and changes", () => {
+  expect(short(50_000 * 368, 368)).toBe("50k div");
+  expect(short(2.5 * 368, 368)).toBe("2.5 div");
+  expect(short(100, 368)).toBe("100 c");
+  expect([change(112, 100), change(50, 100), change(5, 0)]).toEqual(["+12%", "\u221250%", null]);
 });
 
 test("clock and duration", () => {

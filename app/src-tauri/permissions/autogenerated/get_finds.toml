@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-finds"
+description = "Enables the get_finds command without any pre-configured scope."
+commands.allow = ["get_finds"]
+
+[[permission]]
+identifier = "deny-get-finds"
+description = "Denies the get_finds command without any pre-configured scope."
+commands.deny = ["get_finds"]

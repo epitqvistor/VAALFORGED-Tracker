@@ -16,9 +16,17 @@ Everything below needs the real game and has not been tried yet. Tick what works
 Not tried on the development machine either:
 
 11. [ ] Drag the window by its top, resize it by an edge and a corner, double-click the top to maximise.
-12. [ ] Settings, "Move overlay": drag the band, press Done, return to the game: it stays there.
+12. [ ] Settings, "Move overlay": drag the band, change its size and mode with its buttons, press Done, return to the game: it
+        stays as you left it, also after the program starts again.
 13. [ ] On a screen scaled to 150 %: the window, its crests and the overlay look right.
 14. [ ] Run the installer, start from the Start menu, uninstall.
 15. [ ] With no session running enter a map and pick nothing up: a session starts at once.
 16. [ ] Stand still in a map for 4 minutes with the game in front: the clock goes on and no notice appears.
 17. [ ] Close the program maximised and start it again, several times: it always opens and answers clicks.
+18. [ ] Overlay, expanded, over the real game: readable, not in the way, and the pickups appear under the panel.
+19. [ ] Update from 0.1.1: the old sessions are all in History with the same values, and `history-v1.db` lies beside `history.db`.
+20. [ ] Loot of each kind lands in its category: currency, scarab, divination card, map, unique, rare, gem.
+21. [ ] Open your stash, then the Stash page: every tab is there in the same order with its name, colour and contents, map and
+        unique tabs included, and the counts of a few items match the game.
+22. [ ] Move an item between two tabs with the stash open: the page follows within a few seconds, and the game does not stutter.
+23. [ ] The Stash page shows no guild or merchant tabs, also when you had one of those open.

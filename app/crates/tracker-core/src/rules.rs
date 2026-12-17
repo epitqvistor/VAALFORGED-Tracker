@@ -121,6 +121,9 @@ pub struct Rules {
     /// No `leave` was seen since the last line.
     present: bool,
     last: i64,
+    /// Only the player starts sessions. A setting, so not part of the saved state.
+    #[serde(skip)]
+    pub manual: bool,
 }
 
 impl Rules {
@@ -149,8 +152,8 @@ impl Rules {
 
         let tracked = self.inside
             && match e.kind {
-                EventKind::Enter { .. } => self.session.is_some() || new_here,
-                EventKind::Pickup(_) => true,
+                EventKind::Enter { .. } => self.session.is_some() || (new_here && !self.manual),
+                EventKind::Pickup(_) => self.session.is_some() || !self.manual,
                 EventKind::Completed | EventKind::Alive => self.session.is_some(),
                 EventKind::Leave { .. } => false,
             };

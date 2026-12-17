@@ -9,8 +9,10 @@ use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetClientRect, GetForegroundWindow, GetWindowThreadProcessId};
-use windows::core::PWSTR;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetClientRect, GetForegroundWindow, GetWindowThreadProcessId, MB_ICONERROR, MessageBoxW,
+};
+use windows::core::{HSTRING, PWSTR, w};
 
 /// Where the game draws, when the window in front belongs to a program under `<LocalExile>\Client`.
 pub fn game_in_front(localexile: &Path) -> Option<Rect> {
@@ -40,6 +42,14 @@ fn program_of(process: u32) -> Option<PathBuf> {
         let _ = CloseHandle(handle);
         got.ok()?;
         Some(String::from_utf16_lossy(&name[..len as usize]).into())
+    }
+}
+
+/// A plain message of Windows, for when the program has no window of its own to say it in.
+pub fn say(text: &str) {
+    // SAFETY: both texts outlive the call, which returns once the message is closed.
+    unsafe {
+        MessageBoxW(None, &HSTRING::from(text), w!("Vaalforged Tracker"), MB_ICONERROR);
     }
 }
 

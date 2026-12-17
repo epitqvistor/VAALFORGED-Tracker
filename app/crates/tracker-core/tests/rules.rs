@@ -308,6 +308,16 @@ fn break_of_7_hours_does_not_ask() {
 }
 
 #[test]
+fn started_by_hand_only() {
+    let mut r = Rules::default();
+    r.manual = true;
+    assert_eq!(play(&mut r, "0 enter Dunes 7; 5 pickup Orb; 60 leave"), []);
+    assert_eq!(r.start_session(100_000), [session(1, 100)]);
+    let c = play(&mut r, "200 enter Dunes 7; 205 pickup Orb");
+    assert_eq!(c, [run(1, 1, "Dunes", 7, 200), open(1, "Dunes", 7, 200), got(1, "Orb", 205)]);
+}
+
+#[test]
 fn completed_marks_the_run() {
     let c = play(&mut Rules::default(), "0 enter Dunes 7; 50 completed");
     assert_eq!(c[3..], [RunCompleted { run: 1 }]);

@@ -1,4 +1,9 @@
-// The shapes tracker-core/src/views.rs and src-tauri/src/state.rs send.
+// The shapes tracker-core/src/views.rs and src-tauri/src/desk.rs send.
+
+export type Category = "currency" | "scarab" | "card" | "map" | "unique" | "rare" | "other";
+export type Rarity = "normal" | "magic" | "rare" | "unique";
+/** `older`: the exchange's price of the nearest known hour. `unpriced`: traded, but without a price. `untraded`: no source. */
+export type Worth = "market" | "older" | "unpriced" | "untraded";
 
 export interface Drop {
   t: number;
@@ -7,9 +12,12 @@ export interface Drop {
   base: string;
   name: string;
   icon: string | null;
+  category: Category;
+  rarity: Rarity;
   count: number;
   /** For all of them. */
   chaos: number | null;
+  worth: Worth;
 }
 
 /** `chaos` is null when there is loot and none of it has a price; the same in the other views. */
@@ -17,6 +25,9 @@ export interface MapView {
   id: number;
   name: string;
   rune: string | null;
+  started: number;
+  /** When the player left it last; null while inside. */
+  ended: number | null;
   seconds: number;
   live: boolean;
   completed: boolean;
@@ -43,13 +54,19 @@ export interface HistoryRow {
   id: number;
   name: string | null;
   started: number;
+  ended: number;
   maps: number;
+  completed: number;
+  /** Pickups; a stack counts once. */
+  items: number;
   seconds: number;
   chaos: number | null;
   divine: number | null;
   perHour: number | null;
   best: Drop | null;
   bars: number[];
+  /** Chaos by category, in the order of `CATEGORIES`. */
+  split: number[];
 }
 
 export interface OverlayView {
@@ -62,6 +79,90 @@ export interface OverlayView {
   divine: number | null;
   maps: number;
   recent: Drop[];
+  items: number;
+  split: { category: Category; chaos: number }[];
+  valuable: Drop[];
+  session: {
+    seconds: number;
+    chaos: number | null;
+    perHour: number | null;
+    /** Of the maps left behind; no value when nothing in them has a price. */
+    average: { chaos: number | null; seconds: number } | null;
+    items: number;
+    completed: number;
+  };
+}
+
+/** One map of any session. */
+export interface RunView {
+  id: number;
+  session: number;
+  sessionName: string | null;
+  sessionStarted: number;
+  name: string;
+  rune: string | null;
+  started: number;
+  seconds: number;
+  live: boolean;
+  completed: boolean;
+  chaos: number | null;
+  divine: number | null;
+  items: number;
+  best: Drop | null;
+}
+
+export interface LootRow {
+  base: string;
+  name: string;
+  icon: string | null;
+  category: Category;
+  rarity: Rarity;
+  count: number;
+  picks: number;
+  maps: number;
+  chaos: number | null;
+  unit: number | null;
+  worth: Worth;
+  now: number | null;
+  trend: number[];
+  last: number;
+}
+
+export interface LootView {
+  rows: LootRow[];
+  divine: number | null;
+  market: number;
+  older: number;
+  unpriced: number;
+  untraded: number;
+  seconds: number;
+  maps: number;
+}
+
+export interface Find {
+  session: number;
+  sessionName: string | null;
+  sessionStarted: number;
+  map: string;
+  t: number;
+  count: number;
+  chaos: number | null;
+  divine: number | null;
+  worth: Worth;
+}
+
+export interface PricesView {
+  league: string;
+  hour: number;
+  divine: [number, number][];
+}
+
+export interface Storage {
+  dir: string;
+  size: number;
+  sessions: number;
+  maps: number;
+  pickups: number;
 }
 
 export type Setup = { kind: "needsFolder" } | { kind: "ready" } | { kind: "failed"; text: string };
@@ -71,12 +172,55 @@ export interface AppState {
   setup: Setup;
   session: SessionView | null;
   lastSaved: HistoryRow | null;
+  /** Changes with every look into the stash; null before the first. */
+  stash: number | null;
   notice: Notice | null;
   /** Goes up when the pictures must be fetched again. */
   art: number;
 }
 
+/** One account's stash in one league, at the prices of now; in the order the mod saw the tabs. */
+export interface StashView {
+  id: string;
+  league: string;
+  /** When the mod read it in the game. */
+  t: number;
+  divine: number | null;
+  tabs: StashTab[];
+}
+
+export interface StashTab {
+  index: number;
+  name: string;
+  kind: string;
+  folder: string | null;
+  /** RRGGBB */
+  colour: string;
+  rows: StashRow[];
+}
+
+export interface StashRow {
+  base: string;
+  name: string;
+  icon: string | null;
+  category: Category;
+  rarity: Rarity;
+  count: number;
+  unit: number | null;
+  chaos: number | null;
+  worth: Worth;
+}
+
 export type Theme = "red" | "stars";
+export type OverlayMode = "compact" | "expanded";
+export type Currency = "auto" | "chaos" | "divine";
+export interface OverlayParts {
+  session: boolean;
+  progress: boolean;
+  loot: boolean;
+  drops: boolean;
+  feed: boolean;
+}
 export type FolderCheck = "ok" | "missingClientDb" | "missingClient";
 
 export interface Settings {
@@ -86,6 +230,13 @@ export interface Settings {
   overlay: boolean;
   overlayScale: number;
   overlayPos: [number, number] | null;
+  overlayMode: OverlayMode;
+  overlayOpacity: number;
+  overlayParts: OverlayParts;
+  overlayValuableOnly: boolean;
+  valuableFrom: number;
+  currency: Currency;
+  autoStart: boolean;
   window: { x: number; y: number; w: number; h: number } | null;
   maximized: boolean;
 }

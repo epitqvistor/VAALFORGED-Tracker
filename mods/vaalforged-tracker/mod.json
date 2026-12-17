@@ -1,9 +1,9 @@
 {
   "id": "vaalforged-tracker",
   "name": "Vaalforged Tracker",
-  "description": "Writes map visits and picked-up items to a file for the Vaalforged Tracker program.",
+  "description": "Writes map visits, picked-up items and the contents of your stash to files for the Vaalforged Tracker program.",
   "author": "Vaalytics",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "compatibleClientVersions": ["0.7.3-beta"],
   "kind": "feature",
   "depends": ["Game"],

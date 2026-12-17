@@ -16,15 +16,16 @@ export function morph(el: Element, html: string): void {
 const key = (n: Node) => (n instanceof Element ? n.getAttribute("data-k") : null);
 
 function children(parent: Node, wanted: Node): void {
-  const keyed = new Map<string, Node>();
+  // Several of one name stand for each other in their order.
+  const keyed = new Map<string, Node[]>();
   for (const n of parent.childNodes) {
     const k = key(n);
-    if (k !== null) keyed.set(k, n);
+    if (k !== null) keyed.set(k, [...(keyed.get(k) ?? []), n]);
   }
   let at = parent.firstChild;
   for (const want of [...wanted.childNodes]) {
     const k = key(want);
-    let have: Node | null = k === null ? at : (keyed.get(k) ?? null);
+    let have: Node | null = k === null ? at : (keyed.get(k)?.shift() ?? null);
     if (have && (have.nodeName !== want.nodeName || key(have) !== k)) have = null;
     if (!have) {
       parent.insertBefore(want, at);
@@ -47,6 +48,11 @@ function children(parent: Node, wanted: Node): void {
 function attributes(have: Element, want: Element): void {
   for (const { name } of [...have.attributes]) if (!want.hasAttribute(name)) have.removeAttribute(name);
   for (const { name, value } of want.attributes) if (have.getAttribute(name) !== value) have.setAttribute(name, value);
+  // Once used, these no longer follow their attributes.
+  if (have instanceof HTMLInputElement && want instanceof HTMLInputElement && have !== document.activeElement) {
+    if (have.type === "checkbox") have.checked = want.hasAttribute("checked");
+    if (have.type === "range") have.value = want.value;
+  }
 }
 
 /** Pictures the game does not have. */

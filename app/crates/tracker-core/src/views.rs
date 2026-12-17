@@ -2,10 +2,13 @@
 
 use crate::engine::EngineError;
 use crate::events::Rarity;
-use crate::gamedata::GameData;
-use crate::rules::{SILENCE, SessionId};
+use crate::gamedata::{Category, GameData};
+use crate::prices::{Priced, Prices};
+use crate::rules::{RunId, SILENCE, SessionId};
 use crate::store::{PickupRow, RunRow, SessionRow, Store};
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
+use std::io::{self, Write};
 
 /// Before this much time in maps, one good drop would give an absurd hourly value.
 const PER_HOUR_FROM: i64 = 600;
@@ -42,6 +45,9 @@ pub struct MapView {
     pub id: i64,
     pub name: String,
     pub rune: Option<String>,
+    pub started: i64,
+    /// When the player left it last; `None` while inside.
+    pub ended: Option<i64>,
     pub seconds: i64,
     /// The player is inside and the clock runs.
     pub live: bool,
@@ -60,9 +66,37 @@ pub struct Drop {
     pub base: String,
     pub name: String,
     pub icon: Option<String>,
+    pub category: Category,
+    pub rarity: Rarity,
     pub count: u32,
     /// For all of them.
     pub chaos: Option<f64>,
+    pub worth: Worth,
+}
+
+/// What is known about an item's price.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Worth {
+    /// The Currency Exchange's price of that hour.
+    Market,
+    /// The exchange's price of the nearest known hour: an estimate.
+    Older,
+    /// The exchange trades it, but had no price.
+    Unpriced,
+    /// The exchange does not trade it: uniques, rares, gems and the like.
+    Untraded,
+}
+
+impl Worth {
+    pub fn of(priced: Option<Priced>, traded: bool) -> Worth {
+        match priced {
+            Some(Priced::Market) => Worth::Market,
+            Some(Priced::Older) => Worth::Older,
+            None if traded => Worth::Unpriced,
+            None => Worth::Untraded,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -78,7 +112,11 @@ pub struct HistoryRow {
     pub id: SessionId,
     pub name: Option<String>,
     pub started: i64,
+    pub ended: i64,
     pub maps: usize,
+    pub completed: usize,
+    /// Pickups; a stack counts once.
+    pub items: usize,
     pub seconds: i64,
     pub chaos: Option<f64>,
     pub divine: Option<f64>,
@@ -86,6 +124,8 @@ pub struct HistoryRow {
     pub best: Option<Drop>,
     /// Each map's value in Chaos Orbs.
     pub bars: Vec<f64>,
+    /// Chaos by category, in the order of `Category::ALL`.
+    pub split: [f64; 7],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -102,6 +142,132 @@ pub struct OverlayView {
     pub maps: usize,
     /// The last three pickups, newest first.
     pub recent: Vec<Drop>,
+    /// Pickups in the open map, else in the session.
+    pub items: usize,
+    /// The dearest categories of the open map, else of the session.
+    pub split: Vec<Part>,
+    /// The last three pickups worth telling, newest first.
+    pub valuable: Vec<Drop>,
+    pub session: OverlaySession,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Part {
+    pub category: Category,
+    pub chaos: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlaySession {
+    pub seconds: i64,
+    pub chaos: Option<f64>,
+    pub per_hour: Option<f64>,
+    /// Of the maps left behind; `None` while there is none.
+    pub average: Option<Average>,
+    pub items: usize,
+    pub completed: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Average {
+    /// `None` when nothing in those maps has a price.
+    pub chaos: Option<f64>,
+    pub seconds: i64,
+}
+
+/// One map of any session, without its loot.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunView {
+    pub id: RunId,
+    pub session: SessionId,
+    pub session_name: Option<String>,
+    pub session_started: i64,
+    pub name: String,
+    pub rune: Option<String>,
+    pub started: i64,
+    pub seconds: i64,
+    pub live: bool,
+    pub completed: bool,
+    pub chaos: Option<f64>,
+    pub divine: Option<f64>,
+    pub items: usize,
+    pub best: Option<Drop>,
+}
+
+/// All the loot of some maps, one row per kind of item.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LootView {
+    pub rows: Vec<LootRow>,
+    /// What the values are counted in: a Divine Orb now.
+    pub divine: Option<f64>,
+    /// Value by how sure it is.
+    pub market: f64,
+    pub older: f64,
+    /// Pickups without a value.
+    pub unpriced: usize,
+    pub untraded: usize,
+    pub seconds: i64,
+    pub maps: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LootRow {
+    pub base: String,
+    pub name: String,
+    pub icon: Option<String>,
+    pub category: Category,
+    pub rarity: Rarity,
+    pub count: u64,
+    pub picks: usize,
+    /// In how many maps it was found.
+    pub maps: usize,
+    /// Sum of what each was worth when picked up.
+    pub chaos: Option<f64>,
+    /// One item's price at the last priced pickup.
+    pub unit: Option<f64>,
+    pub worth: Worth,
+    /// One item's price in the current league now.
+    pub now: Option<f64>,
+    /// The last hours of that price.
+    pub trend: Vec<f64>,
+    pub last: i64,
+}
+
+/// One pickup of an item, wherever it was.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Find {
+    pub session: SessionId,
+    pub session_name: Option<String>,
+    pub session_started: i64,
+    pub map: String,
+    pub t: i64,
+    pub count: u32,
+    pub chaos: Option<f64>,
+    pub divine: Option<f64>,
+    pub worth: Worth,
+}
+
+/// The price source, as the Economy page tells it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PricesView {
+    pub league: String,
+    /// The hour the prices are from.
+    pub hour: i64,
+    /// (UTC milliseconds, chaos)
+    pub divine: Vec<(i64, f64)>,
+}
+
+/// Which maps to look at.
+#[derive(Clone, Debug, Default)]
+pub struct Scope {
+    pub session: Option<SessionId>,
+    pub map: Option<String>,
 }
 
 /// `divine_now` is used until the session has a priced pickup of its own.
@@ -137,26 +303,71 @@ fn history_row(store: &Store, data: &GameData, row: SessionRow, divine_now: Opti
         id: s.id,
         name: s.name,
         started: s.started,
+        ended,
         maps: s.maps.len(),
+        completed: s.maps.iter().filter(|m| m.completed).count(),
+        items: items(&s.maps),
         seconds: s.seconds,
         chaos: s.chaos,
         divine: s.divine,
         per_hour: s.per_hour,
         best: s.best,
         bars: s.maps.iter().map(|m| m.chaos.unwrap_or(0.0)).collect(),
+        split: split(&s.maps),
     })
 }
 
 /// `None` without a running session.
-pub fn overlay(store: &Store, data: &GameData, now: i64, divine_now: Option<f64>) -> Result<Option<OverlayView>, EngineError> {
-    Ok(running(store, data, now, divine_now)?.map(|s| overlay_of(&s)))
+pub fn overlay(
+    store: &Store,
+    data: &GameData,
+    now: i64,
+    divine_now: Option<f64>,
+    telling: f64,
+) -> Result<Option<OverlayView>, EngineError> {
+    Ok(running(store, data, now, divine_now)?.map(|s| overlay_of(&s, telling)))
 }
 
-pub fn overlay_of(s: &SessionView) -> OverlayView {
-    let mut recent: Vec<Drop> = s.maps.iter().rev().take(3).flat_map(|m| m.drops.iter().rev().take(3).cloned()).collect();
-    recent.sort_by_key(|d| std::cmp::Reverse(d.t));
-    recent.truncate(3);
+fn items<'a>(maps: impl IntoIterator<Item = &'a MapView>) -> usize {
+    maps.into_iter().map(|m| m.drops.len()).sum()
+}
+
+/// Chaos by category, in the order of `Category::ALL`.
+fn split<'a>(maps: impl IntoIterator<Item = &'a MapView>) -> [f64; 7] {
+    let mut sums = [0.0; 7];
+    for drop in maps.into_iter().flat_map(|m| &m.drops) {
+        sums[drop.category as usize] += drop.chaos.unwrap_or(0.0);
+    }
+    sums
+}
+
+/// The newest three of these pickups, newest first.
+fn newest<'a>(s: &'a SessionView, tell: impl Fn(&Drop) -> bool + 'a) -> Vec<Drop> {
+    let mut found: Vec<&Drop> = Vec::new();
+    for m in s.maps.iter().rev() {
+        found.extend(m.drops.iter().rev().filter(|d| tell(d)).take(3));
+        // Arenas aside, an older map has no newer loot.
+        if found.len() >= 6 {
+            break;
+        }
+    }
+    found.sort_by_key(|d| std::cmp::Reverse(d.t));
+    found.into_iter().take(3).cloned().collect()
+}
+
+/// `telling` is the value in Chaos Orbs from which a pickup counts as valuable.
+pub fn overlay_of(s: &SessionView, telling: f64) -> OverlayView {
     let map = s.maps.iter().find(|m| m.live);
+    let sums = map.map_or_else(|| split(&s.maps), |m| split([m]));
+    let mut parts: Vec<Part> =
+        Category::ALL.into_iter().zip(sums).filter(|(_, c)| *c > 0.0).map(|(category, chaos)| Part { category, chaos }).collect();
+    parts.sort_by(|a, b| b.chaos.total_cmp(&a.chaos));
+    parts.truncate(4);
+    let past = || s.maps.iter().filter(|m| !m.live);
+    let average = (past().count() > 0).then(|| Average {
+        chaos: past().any(|m| m.chaos.is_some()).then(|| past().filter_map(|m| m.chaos).sum::<f64>() / past().count() as f64),
+        seconds: past().map(|m| m.seconds).sum::<i64>() / past().count() as i64,
+    });
     OverlayView {
         in_map: map.is_some(),
         map_name: map.map(|m| m.name.clone()),
@@ -166,8 +377,225 @@ pub fn overlay_of(s: &SessionView) -> OverlayView {
         chaos: map.map_or(s.chaos, |m| m.chaos),
         divine: s.divine,
         maps: s.maps.len(),
-        recent,
+        recent: newest(s, |_| true),
+        items: map.map_or_else(|| items(&s.maps), |m| m.drops.len()),
+        split: parts,
+        valuable: newest(s, move |d| d.chaos.is_some_and(|c| c >= telling)),
+        session: OverlaySession {
+            seconds: s.seconds,
+            chaos: s.chaos,
+            per_hour: s.per_hour,
+            average,
+            items: items(&s.maps),
+            completed: s.maps.iter().filter(|m| m.completed).count(),
+        },
     }
+}
+
+/// Every session, saved and running, oldest first, with the maps the scope asks for.
+fn sessions(
+    store: &Store,
+    data: &GameData,
+    now: i64,
+    divine_now: Option<f64>,
+    scope: &Scope,
+) -> Result<Vec<SessionView>, EngineError> {
+    let mut rows = match scope.session {
+        Some(id) => store.session(id)?.into_iter().collect(),
+        None => store.saved()?,
+    };
+    if scope.session.is_none() {
+        rows.reverse();
+        rows.extend(store.running()?);
+    }
+    rows.into_iter()
+        .map(|row| {
+            let until = row.ended.unwrap_or(now);
+            let mut s = view(store, data, row, until, divine_now)?;
+            if let Some(name) = &scope.map {
+                s.maps.retain(|m| m.name == *name);
+            }
+            Ok(s)
+        })
+        .collect()
+}
+
+/// Every map there is, oldest first.
+pub fn runs(store: &Store, data: &GameData, now: i64, divine_now: Option<f64>) -> Result<Vec<RunView>, EngineError> {
+    let mut out = Vec::new();
+    for s in sessions(store, data, now, divine_now, &Scope::default())? {
+        for m in s.maps {
+            let best =
+                m.drops.iter().filter(|d| d.chaos.is_some()).max_by(|a, b| a.chaos.partial_cmp(&b.chaos).unwrap()).cloned();
+            out.push(RunView {
+                id: m.id,
+                session: s.id,
+                session_name: s.name.clone(),
+                session_started: s.started,
+                name: m.name,
+                rune: m.rune,
+                started: m.started,
+                seconds: m.seconds,
+                live: m.live,
+                completed: m.completed,
+                chaos: m.chaos,
+                divine: s.divine,
+                items: m.drops.len(),
+                best,
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// The loot of those maps by kind of item, dearest first. A session's values are carried over to today by the worth of its
+/// Divine Orb, as in the history's total.
+pub fn loot(store: &Store, data: &GameData, prices: &Prices, now: i64, scope: &Scope) -> Result<LootView, EngineError> {
+    let today = prices.divine(crate::events::PriceTable::Current, now);
+    let mut out =
+        LootView { rows: Vec::new(), divine: today, market: 0.0, older: 0.0, unpriced: 0, untraded: 0, seconds: 0, maps: 0 };
+    let mut kinds: HashMap<(String, String, Rarity), (LootRow, HashSet<RunId>)> = HashMap::new();
+    for s in sessions(store, data, now, today, scope)? {
+        let to_today = match (s.divine, today) {
+            (Some(then), Some(today)) => today / then,
+            _ => 1.0,
+        };
+        for m in s.maps {
+            out.seconds += m.seconds;
+            out.maps += 1;
+            for d in m.drops {
+                let chaos = d.chaos.map(|c| c * to_today);
+                match d.worth {
+                    Worth::Market => out.market += chaos.unwrap_or(0.0),
+                    Worth::Older => out.older += chaos.unwrap_or(0.0),
+                    Worth::Unpriced => out.unpriced += 1,
+                    Worth::Untraded => out.untraded += 1,
+                }
+                let (row, maps) = kinds.entry((d.base.clone(), d.name.clone(), d.rarity)).or_insert_with(|| {
+                    let trend = prices.trend(&d.base);
+                    let row = LootRow {
+                        now: trend.last().map(|(_, chaos)| *chaos),
+                        trend: trend.into_iter().map(|(_, chaos)| chaos).collect(),
+                        base: d.base,
+                        name: d.name,
+                        icon: d.icon,
+                        category: d.category,
+                        rarity: d.rarity,
+                        count: 0,
+                        picks: 0,
+                        maps: 0,
+                        chaos: None,
+                        unit: None,
+                        worth: d.worth,
+                        last: d.t,
+                    };
+                    (row, HashSet::new())
+                });
+                maps.insert(m.id);
+                row.maps = maps.len();
+                row.count += u64::from(d.count);
+                row.picks += 1;
+                row.last = row.last.max(d.t);
+                if let Some(chaos) = chaos {
+                    let estimated = row.chaos.is_some() && row.worth == Worth::Older;
+                    row.chaos = Some(row.chaos.unwrap_or(0.0) + chaos);
+                    row.unit = d.chaos.map(|c| c / f64::from(d.count));
+                    // One estimate among them makes the sum an estimate.
+                    row.worth = if estimated { Worth::Older } else { d.worth };
+                }
+            }
+        }
+    }
+    out.rows = kinds.into_values().map(|(row, _)| row).collect();
+    out.rows.sort_by(|a, b| {
+        let dear = b.chaos.unwrap_or(-1.0).total_cmp(&a.chaos.unwrap_or(-1.0));
+        dear.then(b.count.cmp(&a.count)).then(a.name.cmp(&b.name))
+    });
+    Ok(out)
+}
+
+/// The last pickups of one kind of item, newest first, of one session or of all.
+#[allow(clippy::too_many_arguments)]
+pub fn finds(
+    store: &Store,
+    data: &GameData,
+    now: i64,
+    divine_now: Option<f64>,
+    base: &str,
+    name: &str,
+    rarity: Rarity,
+    session: Option<SessionId>,
+) -> Result<Vec<Find>, EngineError> {
+    let mut out = Vec::new();
+    for s in sessions(store, data, now, divine_now, &Scope { session, map: None })? {
+        for m in s.maps {
+            out.extend(m.drops.into_iter().filter(|d| d.base == base && d.name == name && d.rarity == rarity).map(|d| Find {
+                session: s.id,
+                session_name: s.name.clone(),
+                session_started: s.started,
+                map: m.name.clone(),
+                t: d.t,
+                count: d.count,
+                chaos: d.chaos,
+                divine: s.divine,
+                worth: d.worth,
+            }));
+        }
+    }
+    out.sort_by_key(|f| std::cmp::Reverse(f.t));
+    out.truncate(200);
+    Ok(out)
+}
+
+pub fn prices(prices: &Prices) -> Option<PricesView> {
+    let (league, hour) = prices.source()?;
+    Some(PricesView { league: league.into(), hour, divine: prices.trend(crate::prices::DIVINE_ORB) })
+}
+
+/// Every pickup as a table other programs open (CSV).
+pub fn export(store: &Store, data: &GameData, now: i64, out: &mut impl Write) -> Result<(), EngineError> {
+    // A name that begins like a formula is text all the same: spreadsheets leave what follows an apostrophe alone.
+    let quoted = |text: &str| {
+        let mark = if text.starts_with(['=', '+', '-', '@', '\t', '\r']) { "'" } else { "" };
+        format!("\"{mark}{}\"", text.replace('"', "\"\""))
+    };
+    let all = sessions(store, data, now, None, &Scope::default())?;
+    let write = |out: &mut dyn Write| -> io::Result<()> {
+        // By these bytes Excel knows the text is UTF-8.
+        out.write_all("\u{feff}".as_bytes())?;
+        writeln!(
+            out,
+            "session,session_name,map,map_completed,picked_up_ms,item,base,category,rarity,quantity,chaos_each,chaos_total,price"
+        )?;
+        for s in &all {
+            for m in &s.maps {
+                for d in &m.drops {
+                    let word = |w: serde_json::Result<String>| w.unwrap_or_default().replace('"', "");
+                    let (each, sum) = match d.chaos {
+                        Some(c) => ((c / f64::from(d.count)).to_string(), c.to_string()),
+                        None => Default::default(),
+                    };
+                    writeln!(
+                        out,
+                        "{},{},{},{},{},{},{},{},{},{},{each},{sum},{}",
+                        s.id,
+                        quoted(s.name.as_deref().unwrap_or("")),
+                        quoted(&m.name),
+                        m.completed,
+                        d.t,
+                        quoted(&d.name),
+                        quoted(&d.base),
+                        word(serde_json::to_string(&d.category)),
+                        word(serde_json::to_string(&d.rarity)),
+                        d.count,
+                        word(serde_json::to_string(&d.worth)),
+                    )?;
+                }
+            }
+        }
+        Ok(())
+    };
+    Ok(write(out)?)
 }
 
 fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: Option<f64>) -> Result<SessionView, EngineError> {
@@ -262,6 +690,10 @@ fn map_view(
             Drop {
                 t: p.t,
                 at: inside_until(p.t),
+                category: data.category(&p.base, p.rarity),
+                rarity: p.rarity,
+                // Version 1 used the nearest hour as well and did not write down when.
+                worth: Worth::of(p.chaos.and(p.priced.or(Some(Priced::Older))), data.traded(&p.base)),
                 base: p.base.clone(),
                 name: p.name.clone(),
                 icon: data.icon(&p.base).map(Into::into),
@@ -274,6 +706,8 @@ fn map_view(
         id: run.id,
         name: run.name,
         rune: run.rune,
+        started: visits.first().map_or(0, |v| v.0),
+        ended: visits.last().filter(|_| !live).map(|v| v.1),
         seconds: visits.iter().map(|(from, to)| to - from).sum::<i64>() / 1000,
         live,
         completed: run.completed,
