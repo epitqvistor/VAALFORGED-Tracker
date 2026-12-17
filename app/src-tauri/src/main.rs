@@ -4,6 +4,7 @@
 mod art_protocol;
 mod commands;
 mod desk;
+mod frameless;
 mod game_window;
 mod overlay;
 mod settings;

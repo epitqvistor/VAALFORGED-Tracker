@@ -100,6 +100,7 @@ pub fn open(app: &AppHandle) -> tauri::Result<()> {
         .visible(false)
         .inner_size(SIZE.0, SIZE.1)
         .build()?;
+    crate::frameless::strip(&window);
     window.set_ignore_cursor_events(true)
 }
 

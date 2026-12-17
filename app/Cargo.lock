@@ -4035,7 +4035,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-art"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "image",
  "image_dds",
@@ -4047,7 +4047,7 @@ dependencies = [
 
 [[package]]
 name = "tracker-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rusqlite",
  "serde",
@@ -4178,7 +4178,7 @@ dependencies = [
 
 [[package]]
 name = "vaalforged-tracker"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "serde_json",

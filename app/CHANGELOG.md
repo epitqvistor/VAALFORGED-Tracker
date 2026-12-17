@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Fixed: a Windows title bar and frame no longer appear around the overlay while you move it, or stay there afterwards.
+
 ## 0.3.0
 
 - What a map cost: scarabs and fragments in the map device, and every orb used on it, at the prices of that time. Sessions, maps,
