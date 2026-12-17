@@ -1,6 +1,6 @@
 import type { LootView, PricesView, RunView } from "../api";
 import { columns } from "../charts";
-import { painting, rune } from "../dom";
+import { badge, painting } from "../dom";
 import { clock, day, esc, money, plural, time } from "../format";
 import { button, type Column, empty, head, itemName, PAGE, part, resort, search, select, type Sort, strip, table, tabs, tip, value } from "../kit";
 import type { App, Page } from "../page";
@@ -79,7 +79,7 @@ export function mapsPage(app: App): Page {
   const side = (k: Kind, divine: number | null): string => {
     const own = [...k.runs].sort((a, b) => a.started - b.started).slice(-40);
     const gave = loot?.rows.slice(0, 12) ?? [];
-    return `<aside class="sidepane" data-k="side"><header class="dethead">${painting(k.name)}<span class="med big">${rune(k.rune)}</span><div><h2>${esc(k.name)}</h2><p><b>${plural(k.runs.length, "run")}</b>, <b>${k.completed}</b> completed</p></div></header>
+    return `<aside class="sidepane" data-k="side"><header class="dethead">${painting(k.name) || `<span class="med big">${badge(k.name, k.rune)}</span>`}<div><h2>${esc(k.name)}</h2><p><b>${plural(k.runs.length, "run")}</b>, <b>${k.completed}</b> completed</p></div></header>
       <div class="scroll" data-k="side-${esc(k.name)}">
       ${strip([
         { label: "Per run", value: money(k.each, divine) },
@@ -139,7 +139,7 @@ export function mapsPage(app: App): Page {
       ]);
       const most = Math.max(...byKind.map((k) => k.each ?? 0), 1);
       const kindCols: Column<Kind>[] = [
-        { key: "name", label: "Map", cls: "wide", by: (k) => k.name, cell: (k) => `<span class="item"><span class="med small">${rune(k.rune)}</span><b>${esc(k.name)}</b></span>` },
+        { key: "name", label: "Map", cls: "wide", by: (k) => k.name, cell: (k) => `<span class="item"><span class="med small">${badge(k.name, k.rune)}</span><b>${esc(k.name)}</b></span>` },
         { key: "runs", label: "Runs", num: true, by: (k) => k.runs.length, cell: (k) => String(k.runs.length) },
         { key: "completed", label: "Completed", num: true, by: (k) => k.completed, cell: (k) => String(k.completed), cls: "soft c-done" },
         { key: "time", label: "Average time", num: true, by: (k) => k.seconds / k.runs.length, cell: (k) => clock(k.seconds / k.runs.length) },
@@ -148,7 +148,7 @@ export function mapsPage(app: App): Page {
         { key: "each", label: "Value per run", num: true, by: (k) => k.each, cls: "barcell", cell: (k) => `<span class="worth">${money(k.each, divine)}</span><span class="track"><i style="width:${(((k.each ?? 0) / most) * 100).toFixed(1)}%"></i></span>` },
       ];
       const runCols: Column<RunView>[] = [
-        { key: "name", label: "Map", cls: "wide", by: (r) => r.name, cell: (r) => `<span class="item"><span class="med small">${rune(r.rune)}</span><b>${esc(r.name)} ${done(r)}</b></span>` },
+        { key: "name", label: "Map", cls: "wide", by: (r) => r.name, cell: (r) => `<span class="item"><span class="med small">${badge(r.name, r.rune)}</span><b>${esc(r.name)} ${done(r)}</b></span>` },
         { key: "started", label: "Entered", by: (r) => r.started, cell: (r) => `${day(r.started)}, ${time(r.started)}`, cls: "soft", first: "down" },
         { key: "session", label: "Session", by: (r) => r.sessionStarted, cell: (r) => esc(title({ name: r.sessionName, started: r.sessionStarted })), cls: "soft c-ses", first: "down" },
         { key: "time", label: "Time inside", num: true, by: (r) => r.seconds, cell: (r) => ticking(r.seconds, r.live) },

@@ -5,7 +5,7 @@ import runs from "../../../../fixtures/views/runs.json";
 import stash from "../../../../fixtures/views/stash.json";
 import type { HistoryRow, LootView, RunView, SessionView, StashRow, StashView } from "../api";
 import { drop, fakeApp, map, settings, shown, view } from "../fake";
-import { painting, watchMissingPictures } from "../dom";
+import { badge, painting, watchMissingPictures } from "../dom";
 import type { Page } from "../page";
 import { PAINTINGS } from "../paintings";
 import { economyPage, sure } from "./economy";
@@ -166,6 +166,16 @@ test("the chosen map shows its painting; a map without one, or a game without it
   expect(document.querySelector(".mapart")).toBeNull();
   shown(() => p.html());
   expect(document.querySelector(".mapart"), "not asked for again").toBeNull();
+});
+
+test("the round badge of a map holds its painting; its sign is for a map without one", async () => {
+  expect(badge("Tower", "Art/Tower.dds")).toContain("/card/TheTower");
+  expect(badge("Nowhere", "Art/Nowhere.dds")).toContain("/rune/Art/Nowhere.dds");
+  expect(badge(null, null)).toContain("norune");
+  await open(sessionPage(ctx.app));
+  expect(document.querySelector<HTMLImageElement>(".maps .map:not(.all) .med img")?.src).toContain("/card/");
+  await open(mapsPage(ctx.app));
+  expect(document.querySelector("td .med .face")).not.toBeNull();
 });
 
 test("a session shows the painting of the chosen map only", async () => {

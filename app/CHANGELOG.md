@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- The round badge of a map, in the lists and on the overlay, holds its painting instead of its Atlas sign.
+
 ## 0.2.2
 
 - Maps have a painting: the art of a divination card that drops there, read from your own client. It is on the Maps page and

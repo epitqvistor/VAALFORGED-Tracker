@@ -110,3 +110,8 @@ test("a pickup flashes the overlay, whose layout knows nothing of it", () => {
   flash(root, false);
   expect(root.classList).toHaveLength(1);
 });
+
+test("the band shows the painting of the map, between maps none", () => {
+  expect(show(view, 10_000).querySelector<HTMLImageElement>(".med img")!.src).toContain("/card/Acclimatisation");
+  expect(show({ ...view, inMap: false, mapName: null }, 10_000).querySelector(".med img")).toBeNull();
+});

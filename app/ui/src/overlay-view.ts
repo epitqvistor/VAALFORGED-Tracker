@@ -1,5 +1,5 @@
 import type { Drop, OverlayMode, OverlayParts, OverlayView } from "./api";
-import { icon, orb, rune } from "./dom";
+import { badge, icon, orb } from "./dom";
 import { clock, esc, money, plural, total } from "./format";
 import { categoryLabel } from "./kit";
 
@@ -35,7 +35,7 @@ export function overlayHtml(view: OverlayView | null, now: number, late: number,
     ? `${clock(v.seconds + on)}<small>Map ${v.maps}${expanded ? "" : `, session ${session}`}</small>`
     : `<span class="count">${plural(v.maps, "map")}</span><small>${expanded ? "in this session" : `in ${session}`}</small>`;
   const right = `<span class="sum">${worth.text}${orb(worth.orb)}</span><small>${v.inMap ? (expanded ? "in this map" : v.session.chaos === null ? "" : `session ${money(v.session.chaos, v.divine)}`) : "this session"}</small>`;
-  return `<div class="ov"><span class="t">${left}</span><span class="med">${rune(v.rune)}</span><span class="v">${right}</span></div>
+  return `<div class="ov"><span class="t">${left}</span><span class="med">${badge(v.mapName, v.rune)}</span><span class="v">${right}</span></div>
     ${expanded ? panel(v, on, look.parts) : ""}${look.moving ? moving(look) : look.parts.feed ? feed(v, now, look.valuableOnly) : ""}`;
 }
 

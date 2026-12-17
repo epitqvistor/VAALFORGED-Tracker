@@ -1,6 +1,6 @@
 import type { Category, Drop, MapView, SessionView } from "../api";
 import { columns, growth, pinsOf, shares, timeline } from "../charts";
-import { painting, rune } from "../dom";
+import { badge, painting } from "../dom";
 import { clock, duration, esc, money, percent, plural, time } from "../format";
 import {
   button, CATEGORIES, categoryLabel, type Column, empty, head, itemName, merged, PAGE, part, resort, search, type Sort, splitOf, strip, table, tabs, tip, toggle, value,
@@ -39,7 +39,7 @@ export class SessionDetail {
     const all = `<button class="map all" data-k="all" data-do="map" data-id="" aria-pressed="${!chosen}"><span class="med">${s.maps.length}</span><b>All maps</b><span class="worth">${money(s.chaos, s.divine)}</span><small>${duration(s.seconds)}</small></button>`;
     const rows = s.maps.map((m) => {
       const hint = `${m.name}\n${m.completed ? "Completed" : m.live ? "You are inside" : "Not completed"}, ${plural(m.drops.length, "item")}${m.ended ? `\nLeft at ${time(m.ended)}` : ""}`;
-      return `<button class="map" data-k="${m.id}" data-do="map" data-id="${m.id}" aria-pressed="${m === chosen}"${tip(hint)}><span class="med">${rune(m.rune)}</span><b>${esc(m.name)} ${done(m)}</b><span class="worth">${money(m.chaos, s.divine)}</span><small>${ticking(m.seconds, m.live)}<span>${plural(m.drops.length, "item")}</span><span>${m.live ? "" : time(m.ended ?? m.started)}</span></small></button>`;
+      return `<button class="map" data-k="${m.id}" data-do="map" data-id="${m.id}" aria-pressed="${m === chosen}"${tip(hint)}><span class="med">${badge(m.name, m.rune)}</span><b>${esc(m.name)} ${done(m)}</b><span class="worth">${money(m.chaos, s.divine)}</span><small>${ticking(m.seconds, m.live)}<span>${plural(m.drops.length, "item")}</span><span>${m.live ? "" : time(m.ended ?? m.started)}</span></small></button>`;
     });
     return `${all}<div class="scroll" data-k="list">${rows.reverse().join("")}</div>`;
   }

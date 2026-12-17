@@ -328,6 +328,7 @@ ol, ul { padding: 0; list-style: none; }
 /* The ring lies over the picture: unique maps fill the whole circle. */
 .med::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2px var(--rim); }
 .med .rune { width: 100%; transform: scale(1.4); opacity: .8; }
+.med .face { width: 100%; height: 100%; object-fit: cover; }
 .med .norune { width: 70%; color: var(--rim); }
 .med.small { width: 1.9rem; height: 1.9rem; }
 .med.big { width: 3.6rem; height: 3.6rem; }
@@ -356,7 +357,6 @@ ol, ul { padding: 0; list-style: none; }
 .sidepane .dethead:has(.mapart) { position: relative; align-items: flex-end; min-height: clamp(10.5rem, 24vh, 14rem); padding: 0 .9rem .2rem; }
 .sidepane .mapart { position: absolute; inset: 0; width: 100%; height: 100%; object-position: 50% 45%; border: 0; box-shadow: none; filter: brightness(.88); mask: linear-gradient(#000 38%, rgba(0, 0, 0, .3) 72%, transparent), linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-composite: intersect; }
 .sidepane .mapart ~ * { position: relative; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
-.sidepane .mapart ~ .med { background: radial-gradient(circle at 50% 35%, var(--mid), #000 78%); box-shadow: 0 2px 10px #000; }
 .bigpic { display: grid; flex: none; place-items: center; width: 3.6rem; height: 3.6rem; background: radial-gradient(closest-side, rgba(var(--glow), .35), transparent); }
 .bigpic img { max-width: 3.4rem; max-height: 3.4rem; }
 
