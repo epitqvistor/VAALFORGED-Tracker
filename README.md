@@ -22,7 +22,7 @@ For the tracker to work fully you need the tracker mod and **one** of the two pr
 |---|---|---|---|---|
 | **Vaalforged Tracker** (`vaalforged-tracker`) | Vaalytics | this repository | writes down your maps, pickups and stash | **nothing works**: no maps, no loot, no overlay |
 | **Live Economy** (`liveeconomy`) | JetStream | [LocalExile-Mods](https://github.com/LocalExile/LocalExile-Mods/tree/main/mods/liveeconomy) | keeps the prices up to date | maps, times and items are still tracked, but nothing has a price; what you found meanwhile is estimated once prices come in |
-| **or LE.trade Bridge** (`le-trade-bridge`) | LE.trade | LE.trade | the same, with LE.trade's prices, while its setting "Faustus trades at LE.trade's economy" is on (the default) | as above |
+| **or LE.trade Bridge** (`le-trade-bridge`) | LE.trade | comes with LE.trade, not from Waypoint | the same, with LE.trade's prices, while its setting "Faustus trades at LE.trade's economy" is on (the default) | as above |
 
 **No other mod is needed**, and neither is the LECE client extender.
 
@@ -41,7 +41,7 @@ You also need:
 
 1. In Waypoint's **Browse** panel add `https://github.com/epitqvistor/VAALFORGED-Tracker`, install the mod
    **Vaalforged Tracker** and restart LocalExile.
-2. Install and turn on **Live Economy**, or LE.trade, as well, for the prices.
+2. Install and turn on **Live Economy** as well, for the prices. If you play with LE.trade, skip this: LE.trade gives the prices, and Live Economy must then stay off.
 3. Download the installer, `Vaalforged.Tracker_0.6.3_x64-setup.exe`, from the
    [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
