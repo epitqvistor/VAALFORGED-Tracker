@@ -6,6 +6,7 @@ import "./base.css";
 import { $, morph } from "./dom";
 import { killsHtml } from "./kills-view";
 import "./overlay.css";
+import { wear } from "./themes";
 
 const root = $("#ov");
 let moving = false;
@@ -13,7 +14,7 @@ let moving = false;
 await listen<{ view: OverlayView | null; theme: Theme; animations: boolean; opacity: number; moving: boolean }>("overlay", ({ payload: page }) => {
   moving = page.moving;
   const html = document.documentElement;
-  html.classList.toggle("stars", page.theme === "stars");
+  wear(page.theme);
   html.classList.toggle("still", !page.animations);
   html.classList.toggle("moving", moving);
   root.style.opacity = String(moving ? 1 : page.opacity);

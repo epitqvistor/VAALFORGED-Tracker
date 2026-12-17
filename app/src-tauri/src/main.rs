@@ -282,6 +282,7 @@ fn main() {
             commands::reset_overlay,
             commands::overlay_height,
             commands::change_overlay,
+            commands::reset_statistics,
             updates::check_update,
             updates::install_update,
         ])

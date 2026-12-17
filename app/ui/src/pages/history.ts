@@ -63,8 +63,11 @@ export function historyPage(app: App): HistoryPage {
 
   const page: HistoryPage = {
     async load() {
-      const [saved, prices] = await Promise.all([app.call<HistoryRow[]>("get_history"), app.call<PricesView | null>("get_prices")]);
-      rows = carried(saved, prices);
+      const [all, prices] = await Promise.all([app.call<HistoryRow[]>("get_history"), app.call<PricesView | null>("get_prices")]);
+      rows = carried(all, prices);
+      // Deleted elsewhere, by a reset.
+      if (saved && !rows.some((r) => r.id === saved!.id)) saved = null;
+      if (compared && !compared.every((s) => rows!.some((r) => r.id === s.id))) compared = null;
       for (const id of marked) if (!rows.some((r) => r.id === id)) marked.delete(id);
     },
     async show(id) {
@@ -144,6 +147,10 @@ export class Saved {
     private gone: () => unknown,
   ) {
     this.detail = new SessionDetail(app);
+  }
+
+  get id(): number {
+    return this.view.id;
   }
 
   html(): string {

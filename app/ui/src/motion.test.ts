@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Particles, startMotion } from "./motion";
+import { THEMES } from "./themes";
 
 let frames: FrameRequestCallback[];
 let scene: HTMLElement;
@@ -36,7 +37,7 @@ test("particles never exceed 200", () => {
   for (let i = 0; i < 50; i++) p.burst(70, 100, 100);
   expect(p.all.length).toBe(200);
   for (let i = 0; i < 500; i++) {
-    p.step(0.05, { x: 100, y: 100, stars: false, size: 600, bottom: 400 });
+    p.step(0.05, { x: 100, y: 100, look: THEMES.red, size: 600, bottom: 400 });
     expect(p.all.length).toBeLessThanOrEqual(200);
   }
 });
@@ -45,7 +46,7 @@ test("embers come on their own, sparks burn out", () => {
   const p = new Particles();
   p.burst(14, 0, 0);
   expect(p.all.length).toBe(14);
-  for (let i = 0; i < 60; i++) p.step(0.05, { x: 0, y: 0, stars: true, size: 600, bottom: 400 });
+  for (let i = 0; i < 60; i++) p.step(0.05, { x: 0, y: 0, look: THEMES.stars, size: 600, bottom: 400 });
   expect(p.all.length).toBeGreaterThan(0);
   expect(p.all.every((x) => !x.spark)).toBe(true);
 });

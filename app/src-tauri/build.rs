@@ -25,6 +25,7 @@ const COMMANDS: &[&str] = &[
     "reset_overlay",
     "overlay_height",
     "change_overlay",
+    "reset_statistics",
     "check_update",
     "install_update",
 ];
