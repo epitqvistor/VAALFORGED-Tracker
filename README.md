@@ -28,7 +28,7 @@ For the tracker to work fully you need the tracker mod and **one** of the two pr
 
 Use only one of the two price mods: both write the same prices file and would take turns. Turn it on **before** you start mapping: an item keeps the price it had when you picked it up.
 
-Mods that pick items up for you, such as loot pets, work beside the tracker, but what they pick up is not counted.
+What mods such as Currency Aura or a loot pet pick up for you counts too, from version 0.6.0 of the mod, while you play alone.
 
 You also need:
 
@@ -113,8 +113,8 @@ had no price when you found it gets an estimate as soon as there is one.
 You can close the program while you play. The mod keeps writing, and the program catches up the next time you open it.
 
 **Counted:** items you pick up from the ground in maps, gold that comes in while you are in a map, and kills.
-**Not counted:** quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and items
-picked up by pets.
+**Not counted:** quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and, in a party,
+what another mod picks up for you.
 
 The program keeps its history, settings and converted pictures in `%APPDATA%\Vaalforged Tracker`.
 Versions 0.3 and 0.5 convert an older history once and leave a copy of it there as `history-v1.db`, `history-v2.db` or `history-v3.db`.
