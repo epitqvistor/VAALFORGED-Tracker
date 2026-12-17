@@ -41,7 +41,7 @@ You also need:
 1. In Waypoint's **Browse** panel add `https://github.com/epitqvistor/VAALFORGED-Tracker`, install the mod
    **Vaalforged Tracker** and restart LocalExile.
 2. Install and turn on **Live Economy** as well, for the prices.
-3. Run `Vaalforged Tracker_0.5.2_x64-setup.exe`, which for now you have to build yourself (below). It installs for your user only and needs no administrator rights.
+3. Run `Vaalforged Tracker_0.5.3_x64-setup.exe`, which for now you have to build yourself (below). It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
 4. Start the program and choose your LocalExile folder: the one that holds `Client` and `data`.

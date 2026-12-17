@@ -1,4 +1,5 @@
 import type { OverlayView, Tally } from "./api";
+import { artUrl } from "./dom";
 import { count } from "./format";
 
 const KINDS = [["normal", "Normal"], ["magic", "Magic"], ["rare", "Rare"], ["unique", "Boss"]] as const;
@@ -12,8 +13,10 @@ export const killed = (t: Tally) => t.kills.reduce((a, b) => a + b, 0);
 export function killsHtml(view: OverlayView | null, moving: boolean): string {
   const [here, all] = view?.session.tally ? [view.inMap ? view.tally : null, view.session.tally] : moving ? SAMPLE : [null, null];
   if (!all) return "";
+  const art = (name: string) => `<span class="face"><img src="${artUrl(`monster/${name}`)}" alt=""></span>`;
+  const sum = (t: Tally | null, label: string) => `<div><b>${t ? count(killed(t)) : "–"}</b><small>${label}</small></div>`;
   const cells = (map: number | null, session: number) => `<td>${map === null ? "–" : count(map)}</td><td>${count(session)}</td>`;
-  return `<table class="kills"><thead><tr><th>Killed</th><th>Map</th><th>Session</th></tr></thead>
-    <tbody>${KINDS.map(([id, label], i) => `<tr class="r-${id}"><th>${label}</th>${cells(here?.kills[i] ?? null, all.kills[i]!)}</tr>`).join("")}</tbody>
-    <tfoot><tr><th>All</th>${cells(here && killed(here), killed(all))}</tr></tfoot></table>`;
+  return `<div class="kills"><header>${sum(here, "this map")}${art("skull")}${sum(all, "session")}</header>
+    <table><thead><tr><th>Killed</th><th>Map</th><th>Session</th></tr></thead>
+    <tbody>${KINDS.map(([id, label], i) => `<tr class="r-${id}"><th>${art(id === "unique" ? "boss" : id)}${label}</th>${cells(here?.kills[i] ?? null, all.kills[i]!)}</tr>`).join("")}</tbody></table></div>`;
 }

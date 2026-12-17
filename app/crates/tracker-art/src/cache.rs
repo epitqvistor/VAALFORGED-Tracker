@@ -1,7 +1,7 @@
 //! Pictures ready for the window, kept on disk so the game's files are read once.
 
 use crate::bundles::{Bundles, path_hash};
-use crate::frame::{Theme, painting, picture, piece};
+use crate::frame::{Theme, monster, painting, picture, piece};
 use crate::sprites::SpriteList;
 use std::collections::HashSet;
 use std::fs;
@@ -125,18 +125,22 @@ impl ArtCache {
             "painting" => painting(&game.bundles, theme(rest)?)?,
             "ui" => {
                 let (of, name) = rest.split_once('/')?;
-                let of = theme(of)?;
-                if game.sprites.is_none() {
-                    game.sprites = Some(SpriteList::parse(&game.bundles.read("Art/UIImages1.txt").ok()??));
-                }
-                piece(&game.bundles, game.sprites.as_ref()?, of, name)?
+                piece(&game.bundles, ui_images(&game.bundles, &mut game.sprites)?, theme(of)?, name)?
             }
+            "monster" => monster(&game.bundles, ui_images(&game.bundles, &mut game.sprites)?, rest)?,
             _ => return None,
         };
         let mut out = Cursor::new(Vec::new());
         img.write_to(&mut out, image::ImageFormat::WebP).ok()?;
         Some(out.into_inner())
     }
+}
+
+fn ui_images<'a>(game: &Bundles, known: &'a mut Option<SpriteList>) -> Option<&'a SpriteList> {
+    if known.is_none() {
+        *known = Some(SpriteList::parse(&game.read("Art/UIImages1.txt").ok()??));
+    }
+    known.as_ref()
 }
 
 fn theme(name: &str) -> Option<Theme> {

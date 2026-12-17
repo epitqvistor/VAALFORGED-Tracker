@@ -86,19 +86,39 @@
 @keyframes dear { 20% { filter: brightness(1.5) drop-shadow(0 0 12px rgba(var(--glow), 1)); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
-/* The count of kills, a window of its own. */
-.kills {
-  position: absolute; inset: 0; width: 100%; height: 100%; padding: 8px 24px 10px; border-spacing: 0;
-  background: linear-gradient(90deg, transparent, rgba(8, 3, 3, .86) 20px calc(100% - 20px), transparent);
-  font-variant-numeric: tabular-nums; line-height: 1.1;
+/* The count of kills, a window of its own: a short band, and under it a cloth with a portrait for each rarity. */
+.kills { --ring: var(--rim); position: absolute; inset: 0; isolation: isolate; font-variant-numeric: tabular-nums; }
+.kills header {
+  position: relative; height: 66px; display: grid; grid-template-columns: 1fr 62px 1fr; gap: 8px; align-items: center; padding: 0 48px;
 }
+/* The ends keep their shape, only the middle gives way. */
+.kills header::before {
+  content: ""; position: absolute; inset: -3px 0; z-index: -1; border: solid transparent; border-width: 0 80px;
+  border-image: var(--plate) 0 120 fill / 0 80px;
+}
+.kills header b { display: block; font-size: 18px; line-height: 1; }
+.kills header small { display: block; font-size: 11.5px; line-height: 1.05; white-space: nowrap; color: #d8cabd; }
+.kills header div:first-child { text-align: right; }
+.kills header div:last-child b { color: var(--val); }
+.kills .face {
+  position: relative; display: grid; place-items: center; overflow: hidden; width: 32px; height: 32px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--ring) 45%, #000), #050202 80%); box-shadow: 0 2px 6px #000;
+}
+.kills .face::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2.5px var(--ring); }
+.kills .face img { width: 100%; filter: brightness(1.25); }
+.kills header .face { width: 62px; height: 62px; box-shadow: 0 5px 14px #000; }
+.kills header .face::after { box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--rim), inset 0 3px 1px 3px rgba(255, 220, 170, .25); }
+.kills header .face img { width: 76%; }
+.kills table {
+  position: absolute; left: 22px; right: 22px; top: 60px; bottom: 0; z-index: -2; width: calc(100% - 44px); padding: 8px 24px 6px; border-spacing: 0;
+  background: linear-gradient(90deg, transparent, rgba(8, 3, 3, .86) 20px calc(100% - 20px), transparent);
+}
+.kills table::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--rim), transparent); }
 .kills th { font-weight: 400; text-align: left; }
-.kills td, .kills thead th + th { width: 68px; text-align: right; }
-.kills thead th { font-size: 14px; color: #cdb5a8; }
-.kills thead th:first-child { font: 20px/1 var(--display); color: var(--tx); }
-.kills tfoot th, .kills tfoot td { padding-top: 3px; border-top: 1px solid color-mix(in srgb, var(--rim) 60%, transparent); }
-.kills tfoot td { color: var(--val); }
-.kills .r-normal { color: #e6e0d6; }
-.kills .r-magic { color: #9a9aff; }
-.kills .r-rare { color: #ffff77; }
-.kills .r-unique { color: #e08a4c; }
+.kills tbody th { display: flex; gap: 9px; align-items: center; height: 36px; }
+.kills td, .kills thead th + th { width: 62px; text-align: right; }
+.kills thead th { height: 18px; font-size: 13px; color: #cdb5a8; }
+.kills .r-normal { --ring: #a79f95; color: #e6e0d6; }
+.kills .r-magic { --ring: #6f6fe0; color: #9a9aff; }
+.kills .r-rare { --ring: #c9b93a; color: #ffff77; }
+.kills .r-unique { --ring: #c2612a; color: #e08a4c; }

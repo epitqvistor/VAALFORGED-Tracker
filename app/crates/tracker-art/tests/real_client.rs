@@ -32,6 +32,9 @@ fn every_piece_of_the_window_exists() {
     let out = std::env::var("TRACKER_PIECES").ok().map(PathBuf::from);
     let mut expect = vec![("font/regular".to_string(), None), ("font/smallcaps".to_string(), None)];
     expect.push(("card/Acclimatisation".into(), Some((390, 280))));
+    for (name, size) in [("normal", 72), ("magic", 72), ("rare", 76), ("boss", 76), ("skull", 78)] {
+        expect.push((format!("monster/{name}"), Some((size, size))));
+    }
     for theme in ["red", "stars"] {
         expect.push((format!("painting/{theme}"), Some((1800, 709))));
         for (piece, size) in [

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+
+- The kill counter has a band of its own with the totals, and a monster's portrait for each rarity, from your own game client.
+
 ## 0.5.2
 
 - The slim band is back; its time and value are smaller, so they stay between the rails.

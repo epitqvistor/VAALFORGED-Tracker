@@ -74,7 +74,7 @@ const PIECES: [Piece; 2] = [
         label: "kills",
         page: "kills.html",
         title: "Vaalforged Tracker kills",
-        size: (248.0, 176.0),
+        size: (312.0, 244.0),
         stands: Some((0.0, 0.4)),
     },
 ];
