@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- What a map cost: scarabs and fragments in the map device, and every orb used on it, at the prices of that time. Sessions, maps,
+  history and the overlay show the profit.
+- What a map was like: its modifiers, item quantity, rarity, pack size and quality, under "Map and cost" in a session.
+- "What pays" on the Maps page compares your runs by modifier, quantity, rarity, pack size, quality, kind of map or scarab, and
+  says which differences may be chance.
+- Economy lists everything that went into your maps.
+- Needs version 0.3.0 of the mod. Maps from before have no cost.
+
 ## 0.2.3
 
 - The round badge of a map, in the lists and on the overlay, holds its painting instead of its Atlas sign.

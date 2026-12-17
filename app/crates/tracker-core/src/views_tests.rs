@@ -390,6 +390,102 @@ fn maps_without_any_price_have_no_average_value() {
     assert_eq!(overlay_of(&s, 20.0).session.average.unwrap().chaos, None);
 }
 
+const CHAOS: &str = "Metadata/Items/Currency/CurrencyRerollRare";
+
+impl Player<'_> {
+    fn craft(&self, s: i64, from: &str, to: &str) {
+        self.line(
+            s,
+            "craft",
+            &format!(",\"from\":\"{from}\",\"to\":\"{to}\",\"base\":\"{CHAOS}\",\"name\":\"Chaos Orb\",\"prices\":\"current\""),
+        );
+    }
+    /// With one Exalted Orb (12.5 c) in the device beside the map.
+    fn open(&self, s: i64, area: &str, key: &str) {
+        self.line(s, "open", &format!(",\"opens\":\"{area}\",\"prices\":\"current\",\"quantity\":80,\"itemRarity\":40,\"packSize\":20,\"map\":{{\"key\":\"{key}\",\"base\":\"M\",\"name\":\"Map\",\"rarity\":\"rare\",\"quality\":20,\"qualityType\":12,\"corrupted\":true}},\"mods\":[{{\"id\":\"a\",\"stats\":[[\"map_monsters_life_+%\",40]]}}],\"spent\":[{{\"base\":\"{C}CurrencyAddModToRare\",\"name\":\"Exalted Orb\",\"count\":1}}]"));
+    }
+}
+
+fn costs(v: &SessionView) -> Vec<Option<f64>> {
+    v.maps.iter().map(|m| m.cost).collect()
+}
+
+#[test]
+fn each_map_of_a_batch_pays_for_its_own_rolling() {
+    let (v, o) = look(150, |p| {
+        p.enter(0, "Hideout1", 1);
+        p.craft(1, "white", "a1"); // one map, three orbs
+        p.craft(2, "a1", "a2");
+        p.craft(3, "a2", "a3");
+        p.craft(4, "white", "b1"); // another, one orb
+        p.open(5, "MapWorldsStrand", "b1");
+        p.leave(9);
+        p.enter(10, "MapWorldsStrand", 2);
+        p.leave(100);
+        p.enter(101, "Hideout1", 1);
+        p.open(102, "MapWorldsDunes", "a3");
+        p.leave(109);
+        p.enter(110, "MapWorldsDunes", 3);
+    });
+    assert_eq!(costs(&v), [Some(13.5), Some(15.5)]);
+    assert_eq!((v.cost, o.cost, o.session.cost), (Some(29.0), Some(15.5), Some(29.0)));
+    let rolled = v.maps[1].costs.iter().find(|c| c.rolling).unwrap();
+    assert_eq!((rolled.name.as_str(), rolled.count, rolled.chaos), ("Chaos Orb", 3, Some(3.0)));
+    let like = v.maps[1].opened.as_ref().unwrap();
+    assert_eq!((like.quantity, like.item_rarity, like.pack_size), (80, 40, 20));
+    assert_eq!(like.mods, ["40% more Monster Life"]);
+    assert_eq!(like.map.as_ref().unwrap().quality_of.as_deref(), Some("Pack Size"));
+}
+
+#[test]
+fn two_maps_alike_are_paid_for_once_each() {
+    let (v, _) = look(300, |p| {
+        p.enter(0, "Hideout1", 1);
+        p.craft(1, "white", "chiselled");
+        p.craft(2, "white", "chiselled");
+        for (n, s) in [(2, 10), (3, 110)] {
+            p.open(s, "MapWorldsStrand", "chiselled");
+            p.leave(s + 1);
+            p.enter(s + 2, "MapWorldsStrand", n);
+            p.leave(s + 50);
+            p.enter(s + 51, "Hideout1", 1);
+        }
+        p.open(200, "MapWorldsStrand", "chiselled"); // a third one, found like that
+        p.leave(201);
+        p.enter(202, "MapWorldsStrand", 4);
+    });
+    assert_eq!(costs(&v), [Some(13.5), Some(13.5), Some(12.5)]);
+}
+
+#[test]
+fn a_map_nobody_saw_being_opened_has_no_cost() {
+    let (v, o) = look(300, |p| {
+        p.enter(0, "Hideout1", 1);
+        p.open(1, "MapWorldsDunes", "k"); // never entered: another's portal leads elsewhere
+        p.leave(9);
+        p.enter(10, "MapWorldsStrand", 2);
+    });
+    assert_eq!((costs(&v), v.cost, o.cost), (vec![None], None, None));
+    assert!(v.maps[0].opened.is_none());
+}
+
+#[test]
+fn a_map_that_goes_on_in_a_new_session_is_paid_for_once() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    let mut p = Player(&desk, "", 0);
+    p.enter(0, "Hideout1", 1);
+    p.open(1, "MapWorldsDunes", "k");
+    p.leave(9);
+    p.enter(10, "MapWorldsDunes", 2);
+    e.poll().unwrap();
+    e.end_session(at(20)).unwrap();
+    e.start_session(at(21)).unwrap();
+    let all = runs(e.store(), e.data(), at(30), DIV).unwrap();
+    assert_eq!(all.iter().map(|r| r.cost).collect::<Vec<_>>(), [Some(12.5), Some(0.0)]);
+    assert!(all.iter().all(|r| r.opened.is_some()), "it is the same map all the same");
+}
+
 /// The frontend's tests draw these files. `TRACKER_UPDATE_FIXTURES=1` writes them again.
 #[test]
 fn views_match_the_fixtures() {

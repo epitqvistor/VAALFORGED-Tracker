@@ -2,6 +2,7 @@ import type { Drop, OverlayMode, OverlayParts, OverlayView } from "./api";
 import { badge, icon, orb } from "./dom";
 import { clock, esc, money, plural, total } from "./format";
 import { categoryLabel } from "./kit";
+import { gain, profitOf } from "./profit";
 
 /** How long a pickup stays on screen, in milliseconds; the last part of it fades. */
 const STAYS = 8000;
@@ -18,9 +19,9 @@ export interface Look {
 
 /** What is dragged around when there is nothing to show yet. */
 const SAMPLE: OverlayView = {
-  inMap: true, mapName: "Dunes", rune: null, seconds: 462, ticking: false, chaos: 190, divine: null, maps: 8, recent: [], items: 14,
+  inMap: true, mapName: "Dunes", rune: null, seconds: 462, ticking: false, chaos: 190, divine: null, cost: 24, maps: 8, recent: [], items: 14,
   split: [{ category: "currency", chaos: 120 }, { category: "scarab", chaos: 70 }], valuable: [],
-  session: { seconds: 3900, chaos: 1240, perHour: 1145, average: { chaos: 150, seconds: 490 }, items: 96, completed: 7 },
+  session: { seconds: 3900, chaos: 1240, perHour: 1145, cost: 210, average: { chaos: 150, seconds: 490 }, items: 96, completed: 7 },
 };
 
 /** `late` is how many seconds ago `view` was sent. */
@@ -34,7 +35,7 @@ export function overlayHtml(view: OverlayView | null, now: number, late: number,
   const left = v.inMap
     ? `${clock(v.seconds + on)}<small>Map ${v.maps}${expanded ? "" : `, session ${session}`}</small>`
     : `<span class="count">${plural(v.maps, "map")}</span><small>${expanded ? "in this session" : `in ${session}`}</small>`;
-  const right = `<span class="sum">${worth.text}${orb(worth.orb)}</span><small>${v.inMap ? (expanded ? "in this map" : v.session.chaos === null ? "" : `session ${money(v.session.chaos, v.divine)}`) : "this session"}</small>`;
+  const right = `<span class="sum">${worth.text}${orb(worth.orb)}</span><small>${v.inMap ? (expanded ? (v.cost ? `cost ${money(v.cost, v.divine)}` : "in this map") : v.session.chaos === null ? "" : `session ${money(v.session.chaos, v.divine)}`) : "this session"}</small>`;
   return `<div class="ov"><span class="t">${left}</span><span class="med">${badge(v.mapName, v.rune)}</span><span class="v">${right}</span></div>
     ${expanded ? panel(v, on, look.parts) : ""}${look.moving ? moving(look) : look.parts.feed ? feed(v, now, look.valuableOnly) : ""}`;
 }
@@ -53,7 +54,7 @@ function panel(v: OverlayView, on: number, parts: OverlayParts): string {
   const rows: string[] = [];
   if (parts.session) {
     const cell = (label: string, text: string) => `<div><small>${label}</small>${text}</div>`;
-    rows.push(`<div class="nums">${cell("Session", clock(s.seconds + on))}${cell("Value", money(s.chaos, divine))}${cell("Per hour", s.perHour === null ? `<i>after 10 min</i>` : money(s.perHour, divine))}${cell("Per map", s.average ? money(s.average.chaos, divine) : "–")}${cell("Items", s.items.toLocaleString("en-US"))}</div>`);
+    rows.push(`<div class="nums">${cell("Session", clock(s.seconds + on))}${cell("Value", money(s.chaos, divine))}${cell("Per hour", s.perHour === null ? `<i>after 10 min</i>` : money(s.perHour, divine))}${cell("Per map", s.average ? money(s.average.chaos, divine) : "–")}${s.cost === null ? cell("Items", s.items.toLocaleString("en-US")) : cell("Profit", gain(profitOf(s), divine))}</div>`);
   }
   if (parts.progress && v.inMap && s.average) {
     const bar = (label: string, now: number, mean: number, text: string) =>

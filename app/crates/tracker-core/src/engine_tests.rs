@@ -4,6 +4,9 @@ use rusqlite::{Connection, types::Value};
 use std::fs;
 use std::io::Write;
 
+/// Makes a history look like one of version 1.
+const TO_1: &str =
+    "alter table pickups drop column priced; drop table costs; alter table runs drop column opened; pragma user_version = 1";
 const EVENING: &str = include_str!("../../../../fixtures/events/evening.jsonl");
 const RATES: &str = include_str!("../../../../fixtures/rates.json");
 pub(crate) const DAY1: &str = "events-2026-12-17.jsonl";
@@ -47,7 +50,7 @@ impl Desk {
 
     /// Everything that was found out, without the read position.
     fn dump(&self) -> String {
-        ["sessions", "runs", "visits", "pickups"]
+        ["sessions", "runs", "visits", "pickups", "costs"]
             .map(|t| format!("{t}\n{:#?}", self.rows(&format!("select * from {t} order by id"))))
             .join("\n")
     }
@@ -221,7 +224,7 @@ fn delete_removes_everything_below() {
     assert_eq!(desk.count("runs"), 6);
     e.end_session(END).unwrap();
     e.delete(1).unwrap();
-    assert_eq!(["sessions", "runs", "visits", "pickups"].map(|t| desk.count(t)), [0; 4]);
+    assert_eq!(["sessions", "runs", "visits", "pickups", "costs"].map(|t| desk.count(t)), [0; 5]);
 }
 
 #[test]
@@ -269,7 +272,7 @@ fn a_history_of_a_newer_version_is_refused() {
 fn a_history_of_version_1_is_kept() {
     let desk = played_live();
     let before = desk.rows("select id, run, t, base, name, count, rarity, chaos, divine from pickups order by id");
-    desk.db().execute_batch("alter table pickups drop column priced; pragma user_version = 1").unwrap();
+    desk.db().execute_batch(TO_1).unwrap();
     let mut e = desk.engine();
     e.poll().unwrap();
     assert_eq!(desk.rows("select id, run, t, base, name, count, rarity, chaos, divine from pickups order by id"), before);
@@ -282,9 +285,36 @@ fn a_history_of_version_1_is_kept() {
 }
 
 #[test]
+fn a_history_of_version_2_is_kept() {
+    let desk = played_live();
+    let before = desk.rows("select id, name, completed from runs order by id");
+    desk.db().execute_batch("drop table costs; alter table runs drop column opened; pragma user_version = 2").unwrap();
+    desk.engine().poll().unwrap();
+    assert_eq!(desk.rows("select id, name, completed from runs order by id"), before);
+    assert_eq!((desk.rows("select distinct opened from runs"), desk.count("costs")), (vec![vec![Value::Null]], 0));
+    assert!(desk.0.path().join("history-v2.db").exists());
+}
+
+#[test]
+fn what_a_map_cost_is_stored_with_its_price() {
+    let desk = played_live();
+    let (text, real) = (|t: &str| Value::Text(t.into()), Value::Real);
+    assert_eq!(
+        desk.rows("select run, name, count, rolling, chaos, priced from costs order by id"),
+        [
+            [Value::Integer(2), text("Map (Tier 16)"), Value::Integer(1), Value::Integer(0), Value::Null, Value::Null],
+            [Value::Integer(2), text("Exalted Orb"), Value::Integer(2), Value::Integer(0), real(12.5), text("market")],
+            [Value::Integer(2), text("Orb of Alchemy"), Value::Integer(1), Value::Integer(1), Value::Null, Value::Null],
+            [Value::Integer(2), text("Chaos Orb"), Value::Integer(2), Value::Integer(1), real(1.0), text("market")],
+        ]
+    );
+    assert_eq!(desk.rows("select id from runs where opened is not null"), [[Value::Integer(2)]]);
+}
+
+#[test]
 fn a_broken_copy_of_version_1_is_replaced() {
     let desk = played_live();
-    desk.db().execute_batch("alter table pickups drop column priced; pragma user_version = 1").unwrap();
+    desk.db().execute_batch(TO_1).unwrap();
     let copy = desk.0.path().join("history-v1.db");
     fs::write(&copy, "half a file").unwrap();
     desk.engine();
@@ -297,7 +327,7 @@ fn a_broken_copy_of_version_1_is_replaced() {
 fn two_starts_at_once_bring_the_history_up_to_date_once() {
     for _ in 0..10 {
         let desk = played_live();
-        desk.db().execute_batch("alter table pickups drop column priced; pragma user_version = 1").unwrap();
+        desk.db().execute_batch(TO_1).unwrap();
         // The second one finds the version changed between its look and its turn.
         let path = desk.0.path().join("history.db");
         let opened = std::thread::scope(|s| {

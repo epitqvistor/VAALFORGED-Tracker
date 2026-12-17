@@ -411,3 +411,39 @@ test("overview: a map of the last session opens that session", async () => {
   await click(p, '[data-do="map"]');
   expect(f.app.open).toHaveBeenCalledWith(view.id);
 });
+
+const withCost = view.maps.find((m) => m.cost !== null)!;
+
+test("a session: what the maps cost, and what one map was like", async () => {
+  const p = await open(sessionPage(ctx.app));
+  expect(texts(".strip dt")).toEqual(expect.arrayContaining(["Cost of maps", "Profit"]));
+  await click(p, '[data-do="view"][data-id="cost"]');
+  expect(texts(".best li")).toEqual(expect.arrayContaining([expect.stringMatching(/Chaos Orb\s*× 2\s*2\.0 c/), expect.stringMatching(/Map \(Tier 16\)\s*× 1\s*Not traded/)]));
+  await click(p, `[data-do="map"][data-id="${withCost.id}"]`);
+  expect(texts(".mods li")).toEqual(["40% more Monster Life", "Players are Cursed with Vulnerability"]);
+  expect(texts(".part > h2").join()).toContain("Rare Map (Tier 16), 20% quality (pack size)");
+  clean(document.body);
+});
+
+test("a session from before costs were written down keeps its old numbers and says why", async () => {
+  const maps = view.maps.map((m) => ({ ...m, cost: null, costs: [], opened: null }));
+  const p = await open(sessionPage(fakeApp({}, { session: { ...view, cost: null, maps } }).app));
+  expect(texts(".strip dt")).toContain("Items");
+  expect(texts(".strip dt")).not.toContain("Profit");
+  await click(p, '[data-do="view"][data-id="cost"]');
+  expect(document.querySelector(".empty")!.textContent).toContain("version 0.3.0 of the mod");
+});
+
+test("maps: what pays, by modifier and by anything else", async () => {
+  const p = await open(mapsPage(ctx.app));
+  await click(p, '[data-do="view"][data-id="pays"]');
+  expect(texts("#pays tbody tr, [data-k=split] tbody tr").join()).toContain("#% more Monster Life");
+  type(p, "way", "quantity");
+  expect(texts("tbody tr").join()).toContain("80 to 99%");
+  clean(document.body);
+  const old = allRuns.map((r) => ({ ...r, cost: null, costs: [], opened: null }));
+  const q = await open(mapsPage(fakeApp({ ...answers, get_runs: old }).app));
+  expect(texts("thead th").join()).not.toContain("Profit");
+  await click(q, '[data-do="view"][data-id="pays"]');
+  expect(document.querySelector(".empty")!.textContent).toContain("Nothing to compare yet");
+});

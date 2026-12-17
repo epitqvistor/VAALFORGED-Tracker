@@ -1,12 +1,14 @@
 //! Which map a line belongs to, and which session a map belongs to. No clock, files or database here.
 
-use crate::events::{Event, EventKind, Pickup};
+use crate::events::{Craft, Event, EventKind, Open, Opened, Pickup, PriceTable};
 use serde::{Deserialize, Serialize};
 
 /// After a longer break than this, the next map asks whether the old session goes on.
 const LONG_BREAK: i64 = 8 * 3600 * 1000;
 /// The mod writes a line at least every 30 s, so after this much silence the player is gone.
 pub const SILENCE: i64 = 90_000;
+/// Maps that were rolled and never opened are forgotten when there are more than this.
+const ROLLED: usize = 1000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AreaKind {
@@ -72,6 +74,39 @@ pub enum Change {
         t: i64,
         pickup: Pickup,
     },
+    /// What the map of this run is like and what it cost. Comes right after the run started.
+    Opened {
+        run: RunId,
+        stats: Opened,
+        spent: Vec<Spent>,
+    },
+}
+
+/// An item that went into a map.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Spent {
+    pub t: i64,
+    pub base: String,
+    pub name: String,
+    pub count: u32,
+    pub prices: PriceTable,
+    /// Used on the map, not put into the map device.
+    pub rolling: bool,
+}
+
+/// What was used on a map that still waits to be opened.
+#[derive(Clone, Serialize, Deserialize)]
+struct Rolled {
+    key: String,
+    spent: Vec<Spent>,
+}
+
+/// An area the map device opened.
+#[derive(Clone, Serialize, Deserialize)]
+struct Portal {
+    area: String,
+    stats: Opened,
+    spent: Vec<Spent>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -87,6 +122,9 @@ struct Map {
     places: Vec<Place>,
     /// Its run in the running session.
     run: Option<RunId>,
+    /// `None` for a map that another player opened.
+    #[serde(default)]
+    portal: Option<Portal>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -121,6 +159,12 @@ pub struct Rules {
     /// No `leave` was seen since the last line.
     present: bool,
     last: i64,
+    /// Oldest first.
+    #[serde(default)]
+    rolled: Vec<Rolled>,
+    /// Opened, but not entered yet.
+    #[serde(default)]
+    portal: Option<Portal>,
     /// Only the player starts sessions. A setting, so not part of the saved state.
     #[serde(skip)]
     pub manual: bool,
@@ -129,6 +173,21 @@ pub struct Rules {
 impl Rules {
     pub fn apply(&mut self, e: &Event, areas: &dyn Areas) -> Vec<Change> {
         let mut out = Vec::new();
+        // Work at the stash and the map device says nothing about where the player is.
+        match &e.kind {
+            EventKind::Craft(craft) => {
+                self.crafted(craft, e.t);
+                return out;
+            }
+            EventKind::Open(open) => {
+                let spent = self.paid(open, e.t);
+                if self.character.as_ref().is_none_or(|c| *c == e.character) {
+                    self.portal = Some(Portal { area: open.opens.clone(), stats: open.stats.clone(), spent });
+                }
+                return out;
+            }
+            _ => {}
+        }
         let entered = matches!(e.kind, EventKind::Enter { .. });
         if self.character.as_ref() != Some(&e.character) {
             if self.character.is_some() && !entered {
@@ -155,7 +214,7 @@ impl Rules {
                 EventKind::Enter { .. } => self.session.is_some() || (new_here && !self.manual),
                 EventKind::Pickup(_) => self.session.is_some() || !self.manual,
                 EventKind::Completed | EventKind::Alive => self.session.is_some(),
-                EventKind::Leave { .. } => false,
+                _ => false,
             };
         if tracked && self.visit.is_none() {
             self.open_visit(e.t, &mut out);
@@ -232,6 +291,49 @@ impl Rules {
         self.session.as_ref().and_then(|s| s.asks_about)
     }
 
+    /// The oldest map of that key, with what was used on it. Maps of one key are alike, so it does not matter which one it is.
+    fn rolled(&mut self, key: &str) -> Vec<Spent> {
+        match self.rolled.iter().position(|r| r.key == key) {
+            Some(i) => self.rolled.remove(i).spent,
+            None => Vec::new(),
+        }
+    }
+
+    fn crafted(&mut self, craft: &Craft, t: i64) {
+        let mut spent = self.rolled(&craft.from);
+        match spent.iter_mut().find(|s| s.base == craft.base && s.prices == craft.prices) {
+            Some(same) => (same.count, same.t) = (same.count + 1, t),
+            None => spent.push(Spent {
+                t,
+                base: craft.base.clone(),
+                name: craft.name.clone(),
+                count: 1,
+                prices: craft.prices,
+                rolling: true,
+            }),
+        }
+        self.rolled.push(Rolled { key: craft.to.clone(), spent });
+        let over = self.rolled.len().saturating_sub(ROLLED);
+        self.rolled.drain(..over);
+    }
+
+    /// What the device took, then what was used on the map before.
+    fn paid(&mut self, open: &Open, t: i64) -> Vec<Spent> {
+        let taken = open.spent.iter().map(|s| Spent {
+            t,
+            base: s.base.clone(),
+            name: s.name.clone(),
+            count: s.count,
+            prices: open.prices,
+            rolling: false,
+        });
+        let mut spent: Vec<Spent> = taken.collect();
+        if let Some(map) = &open.stats.map {
+            spent.extend(self.rolled(&map.key));
+        }
+        spent
+    }
+
     fn gone(&mut self) {
         (self.here, self.inside, self.judged, self.present) = (None, false, false, false);
     }
@@ -246,7 +348,8 @@ impl Rules {
                 true
             }
             map if kind == AreaKind::Map => {
-                *map = Some(Map { places: vec![place.clone()], run: None });
+                let portal = self.portal.take_if(|p| p.area == place.area);
+                *map = Some(Map { places: vec![place.clone()], run: None, portal });
                 true
             }
             _ => false,
@@ -285,6 +388,11 @@ impl Rules {
                 map.run = Some(self.runs);
                 let Place { area, seed } = map.places[0].clone();
                 out.push(Change::RunStarted { id: self.runs, session: session.id, area, seed, t });
+                if let Some(p) = &mut map.portal {
+                    // Paid once, also when the map goes on in another session.
+                    let spent = std::mem::take(&mut p.spent);
+                    out.push(Change::Opened { run: self.runs, stats: p.stats.clone(), spent });
+                }
                 self.runs
             }
         };

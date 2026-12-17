@@ -6,10 +6,10 @@ import { flash, type Look, overlayHtml } from "./overlay-view";
 
 const drop = (t: number, name: string, chaos: number | null = 2): Drop => piece(name, 2, chaos, { t });
 const view: OverlayView = {
-  inMap: true, mapName: "Dunes", rune: null, seconds: 61, ticking: true, chaos: 45.4, divine: 368, maps: 8,
+  inMap: true, mapName: "Dunes", rune: null, seconds: 61, ticking: true, chaos: 45.4, divine: 368, cost: 5.4, maps: 8,
   recent: [drop(9_000, "Chaos Orb"), drop(5_000, "Vaal Orb"), drop(1_000, "Exalted Orb")], items: 3,
   split: [{ category: "currency", chaos: 45.4 }], valuable: [drop(8_000, "Divine Orb", 368)],
-  session: { seconds: 3600, chaos: 736, perHour: 736, average: { chaos: 92, seconds: 450 }, items: 70, completed: 7 },
+  session: { seconds: 3600, chaos: 736, perHour: 736, cost: null, average: { chaos: 92, seconds: 450 }, items: 70, completed: 7 },
 };
 const look: Look = { mode: "compact", scale: 1, parts: { session: true, progress: true, loot: true, drops: true, feed: true }, valuableOnly: false, moving: false };
 const show = (v: OverlayView | null, now: number, late = 0, more: Partial<Look> = {}) => {
@@ -114,4 +114,11 @@ test("a pickup flashes the overlay, whose layout knows nothing of it", () => {
 test("the band shows the painting of the map, between maps none", () => {
   expect(show(view, 10_000).querySelector<HTMLImageElement>(".med img")!.src).toContain("/card/Acclimatisation");
   expect(show({ ...view, inMap: false, mapName: null }, 10_000).querySelector(".med img")).toBeNull();
+});
+
+test("expanded: the profit takes the place of the items once the cost is known", () => {
+  const nums = (cost: number) => show({ ...view, session: { ...view.session, cost } }, 10_000, 0, { mode: "expanded" }).querySelector(".nums")!;
+  expect(nums(368).textContent).toMatch(/Profit\+1\.0 div$/);
+  expect(nums(1104).querySelector(".down")!.textContent).toBe("\u22121.0 div");
+  expect(show(view, 10_000, 0, { mode: "expanded" }).textContent).toContain("cost 5.4 c");
 });

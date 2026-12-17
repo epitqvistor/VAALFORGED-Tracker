@@ -6,6 +6,7 @@ import {
   button, CATEGORIES, categoryLabel, type Column, empty, head, itemName, merged, PAGE, part, resort, search, type Sort, splitOf, strip, table, tabs, tip, toggle, value,
 } from "../kit";
 import type { App, Page } from "../page";
+import { costList, gain, kindOfMap, profitOf, spentOn, UNKNOWN } from "../profit";
 import { done, numbersOf, perMap, startedText, stats, ticking } from "../sessions";
 
 type Row = Drop & { map: string; n: number; priced?: number };
@@ -14,7 +15,7 @@ type Row = Drop & { map: string; n: number; priced?: number };
 export class SessionDetail {
   /** `null`: all maps together. */
   chosen: number | null = null;
-  private view: "loot" | "charts" = "loot";
+  private view: "loot" | "charts" | "cost" = "loot";
   private query = "";
   private only: Category | null = null;
   private valuable = false;
@@ -31,14 +32,14 @@ export class SessionDetail {
     return `${strip(stats(numbersOf(s)))}
       <div class="split">
         <nav class="maps" data-k="maps" aria-label="Maps in this session">${this.list(s, m)}</nav>
-        <section class="det" data-k="det">${this.title(s, m)}${this.view === "loot" ? this.loot(s, maps) : this.charts(s, m, maps)}</section>
+        <section class="det" data-k="det">${this.title(s, m)}${this.view === "loot" ? this.loot(s, maps) : this.view === "cost" ? this.cost(s, m, maps) : this.charts(s, m, maps)}</section>
       </div>`;
   }
 
   private list(s: SessionView, chosen: MapView | null): string {
     const all = `<button class="map all" data-k="all" data-do="map" data-id="" aria-pressed="${!chosen}"><span class="med">${s.maps.length}</span><b>All maps</b><span class="worth">${money(s.chaos, s.divine)}</span><small>${duration(s.seconds)}</small></button>`;
     const rows = s.maps.map((m) => {
-      const hint = `${m.name}\n${m.completed ? "Completed" : m.live ? "You are inside" : "Not completed"}, ${plural(m.drops.length, "item")}${m.ended ? `\nLeft at ${time(m.ended)}` : ""}`;
+      const hint = `${m.name}\n${m.completed ? "Completed" : m.live ? "You are inside" : "Not completed"}, ${plural(m.drops.length, "item")}${m.ended ? `\nLeft at ${time(m.ended)}` : ""}${m.cost === null ? "" : `\nCost ${money(m.cost, s.divine)}, ${kept(profitOf(m), s.divine)}`}`;
       return `<button class="map" data-k="${m.id}" data-do="map" data-id="${m.id}" aria-pressed="${m === chosen}"${tip(hint)}><span class="med">${badge(m.name, m.rune)}</span><b>${esc(m.name)} ${done(m)}</b><span class="worth">${money(m.chaos, s.divine)}</span><small>${ticking(m.seconds, m.live)}<span>${plural(m.drops.length, "item")}</span><span>${m.live ? "" : time(m.ended ?? m.started)}</span></small></button>`;
     });
     return `${all}<div class="scroll" data-k="list">${rows.reverse().join("")}</div>`;
@@ -47,9 +48,9 @@ export class SessionDetail {
   private title(s: SessionView, m: MapView | null): string {
     const n = m ? m.drops.length : numbersOf(s).items;
     const line = m
-      ? `<b>${ticking(m.seconds, m.live)}</b> in map, <b>${plural(n, "item")}</b>, <b class="worth">${money(m.chaos, s.divine)}</b>${m.chaos !== null && perMap(numbersOf(s)) && s.maps.length > 1 ? against(m.chaos, perMap(numbersOf(s))!) : ""}`
+      ? `<b>${ticking(m.seconds, m.live)}</b> in map, <b>${plural(n, "item")}</b>, <b class="worth">${money(m.chaos, s.divine)}</b>${m.cost ? `, <b>${gain(profitOf(m), s.divine)}</b> after its cost` : ""}${m.chaos !== null && perMap(numbersOf(s)) && s.maps.length > 1 ? against(m.chaos, perMap(numbersOf(s))!) : ""}`
       : "Everything from this session";
-    return `<header class="dethead">${m ? painting(m.name) : ""}<div><h2>${m ? esc(m.name) : "All maps"}</h2><p>${line}</p></div>${tabs("view", this.view, [["loot", "Loot"], ["charts", "Charts"]], "What to show")}</header>`;
+    return `<header class="dethead">${m ? painting(m.name) : ""}<div><h2>${m ? esc(m.name) : "All maps"}</h2><p>${line}</p></div>${tabs("view", this.view, [["loot", "Loot"], ["cost", m ? "Map and cost" : "Cost"], ["charts", "Charts"]], "What to show")}</header>`;
   }
 
   private loot(s: SessionView, maps: readonly MapView[]): string {
@@ -76,6 +77,25 @@ export class SessionDetail {
         key: (d) => (this.single ? d.n : `${d.base}\n${d.name}\n${d.rarity}`),
         cls: (d) => ((d.chaos ?? 0) >= from ? "dear" : ""),
       })}`;
+  }
+
+  private cost(s: SessionView, m: MapView | null, maps: readonly MapView[]): string {
+    if (maps.every((x) => x.cost === null)) return empty("No cost known", `${UNKNOWN}.`);
+    const spent = spentOn(maps);
+    const sum = (rolling: boolean) => spent.filter((c) => c.rolling === rolling);
+    const o = m?.opened;
+    const like = o
+      ? `${strip([
+          { label: "Item quantity", value: `${o.quantity}%` },
+          { label: "Item rarity", value: `${o.itemRarity}%` },
+          { label: "Pack size", value: `${o.packSize}%` },
+          { label: "Cost", value: money(m.cost, s.divine) },
+          { label: "Profit", value: gain(profitOf(m), s.divine) },
+        ])}${part(esc(kindOfMap(o)), o.mods.length ? `<ul class="mods">${o.mods.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="nothing">No modifiers to read.</p>`, { key: "mods" })}`
+      : "";
+    return `<div class="scroll charts" data-k="cost">${like}<div class="two">
+      ${part("Put into the map device", costList(sum(false), s.divine, "The device took nothing."))}
+      ${part(m ? "Used on this map" : "Used on the maps", costList(sum(true), s.divine, "No currency was used."))}</div></div>`;
   }
 
   private charts(s: SessionView, m: MapView | null, maps: readonly MapView[]): string {
@@ -126,6 +146,8 @@ export class SessionDetail {
     this.app.redraw();
   }
 }
+
+const kept = (profit: number | null, divine: number | null) => (profit === null ? "no price" : profit < 0 ? `a loss of ${money(-profit, divine)}` : `${money(profit, divine)} left`);
 
 const against = (chaos: number, average: number) => {
   const part = chaos / average;

@@ -1,8 +1,9 @@
 import type { HistoryRow, PricesView, SessionView } from "../api";
 import { columns, growth, together } from "../charts";
-import { change, clock, duration, esc, money, plural, time, when } from "../format";
+import { change, clock, duration, esc, money, plural, signed, time, when } from "../format";
 import { button, CATEGORIES, type Column, empty, head, PAGE, part, resort, search, type Sort, splitOf, table, tip } from "../kit";
 import type { App, Page } from "../page";
+import { gain, PROFIT, profitOf } from "../profit";
 import { carried, type Numbers, numbersOf, perMap, startedText, title, trend } from "../sessions";
 import { SessionDetail } from "./session";
 
@@ -43,6 +44,9 @@ export function historyPage(app: App): HistoryPage {
       { key: "each", label: "Per map", num: true, by: perMap, cell: (r) => money(perMap(r), divine), cls: "soft" },
       { key: "perHour", label: "Per hour", num: true, by: (r) => r.perHour, cell: (r) => (r.perHour === null ? `<span class="none"${tip("Shown after 10 minutes in maps")}>–</span>` : money(r.perHour, divine)) },
       { key: "chaos", label: "Value", num: true, by: (r) => r.chaos, cell: (r) => `<span class="worth">${money(r.chaos, divine)}</span>` },
+      ...(all.some((r) => r.cost !== null)
+        ? [{ key: "profit", label: "Profit", num: true, by: profitOf, cell: (r: HistoryRow) => `<span${r.cost !== null && r.costed < r.maps ? tip(`${PROFIT}.\nThe cost of ${plural(r.maps - r.costed, "map")} is not known`) : ""}>${gain(profitOf(r), divine)}</span>` }]
+        : []),
     ];
     const hourly = all.filter((r) => r.perHour !== null).slice(0, 30).reverse();
     const tools = marked.size
@@ -213,6 +217,8 @@ interface Measure {
 
 const MEASURES: Measure[] = [
   { label: "Value", of: (n) => n.chaos, text: money, better: "more" },
+  { label: "Cost of maps", of: (n) => n.cost, text: (v, d) => (v === null ? "–" : money(v, d)), better: "less" },
+  { label: "Profit", of: profitOf, text: (v, d) => (v === null ? "–" : signed(v, d)), better: "more" },
   { label: "Value per hour", of: (n) => n.perHour, text: (v, d) => (v === null ? "–" : money(v, d)), better: "more" },
   { label: "Value per map", of: perMap, text: money, better: "more" },
   { label: "Average map", of: (n) => (n.maps ? n.seconds / n.maps : null), text: (v) => (v === null ? "–" : clock(v)), better: "less" },
@@ -233,7 +239,7 @@ export function comparison(sessions: SessionView[]): string {
       name: title(s),
       started: s.started,
       split: splitOf(s.maps.flatMap((m) => m.drops)).map((v) => v * k),
-      n: { ...n, chaos: n.chaos === null ? null : n.chaos * k, perHour: n.perHour === null ? null : n.perHour * k },
+      n: { ...n, chaos: n.chaos === null ? null : n.chaos * k, perHour: n.perHour === null ? null : n.perHour * k, cost: n.cost === null ? null : n.cost * k },
       line: { name: title(s), length: g.length, points: g.points.map((p) => ({ x: p.x, y: p.y * k })) },
     };
   });
@@ -254,7 +260,7 @@ export function comparison(sessions: SessionView[]): string {
     .map(({ label, i }) => `<div><b>${label}</b>${all.map((a, n) => `<span${tip(`${a.name}\n${label}: ${money(a.split[i]!, today)}`)}><i class="s${n}" style="width:${((a.split[i]! / most) * 100).toFixed(1)}%"></i><small>${money(a.split[i]!, today)}</small></span>`).join("")}</div>`)
     .join("");
   return `${head("Compare sessions", `Percentages are against the first one, ${esc(all[0]!.name)}. All values use the latest session's Divine Orb price.`, button("back", "All sessions"))}
-    <div class="scroll page" data-k="compare"><table class="tbl versus"><thead><tr><th></th>${all.map((a, n) => `<th scope="col" class="num"><i class="s${n}"></i>${esc(a.name)}${sessions[n]!.name ? `<small>${when(a.started)}</small>` : ""}</th>`).join("")}</tr></thead><tbody>${MEASURES.map(row).join("")}</tbody></table>
+    <div class="scroll page" data-k="compare"><table class="tbl versus"><thead><tr><th></th>${all.map((a, n) => `<th scope="col" class="num"><i class="s${n}"></i>${esc(a.name)}${sessions[n]!.name ? `<small>${when(a.started)}</small>` : ""}</th>`).join("")}</tr></thead><tbody>${MEASURES.filter((m) => all.some((a) => m.of(a.n) !== null)).map(row).join("")}</tbody></table>
     <div class="two">${part("Value over time in maps", `${key}${together(all.map((a) => a.line), today, "14rem")}`)}
     ${part("Value by category", cats.length ? `${key}<div class="groups">${groups}</div>` : `<p class="nothing">None of this loot has a price.</p>`)}</div></div>`;
 }

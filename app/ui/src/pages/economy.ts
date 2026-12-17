@@ -3,7 +3,8 @@ import { columns, spark } from "../charts";
 import { change, esc, money, plural, when } from "../format";
 import { amount, type Column, empty, head, itemName, part, resort, type Sort, splitOf, table, tip, value } from "../kit";
 import type { App, Page } from "../page";
-import { perMap, title } from "../sessions";
+import { costList, gain, profitOf, spentOn } from "../profit";
+import { carried, perMap, title } from "../sessions";
 import { sessionValues } from "./loot";
 import { sessionChoice, stillThere } from "./maps";
 import { categoryShares } from "./session";
@@ -56,6 +57,14 @@ export function economyPage(app: App): Page {
           ? columns({ items: known.map((s) => ({ key: s.id, v: of(s)!, on: String(s.id) === session, tip: `${title(s)}\n${money(of(s), divine)}` })), divine, height: "5rem", label })
           : `<p class="nothing">Shown from the second session on.</p>`);
       };
+      const paid = carried([...runs].reverse(), prices).filter((r) => r.cost !== null && (!session || String(r.session) === session));
+      const cost = paid.reduce((n, r) => n + r.cost!, 0);
+      const left = paid.filter((r) => r.chaos !== null).reduce((n, r) => n + profitOf(r)!, 0);
+      const spent = spentOn(paid);
+      const maps = paid.length
+        ? part("Cost of maps", `<p class="say"><b>${money(cost, divine)}</b> went into ${plural(paid.length, "map")}, <b>${money(cost / paid.length, divine)}</b> each. Their loot left <b>${gain(left, divine)}</b>.</p>
+          <div class="two">${part("Put into the map device", costList(spent.filter((c) => !c.rolling).slice(0, 10), divine, "The device took nothing."))}${part("Used on the maps", costList(spent.filter((c) => c.rolling).slice(0, 10), divine, "No currency was used."))}</div>`, { key: "cost" })
+        : "";
       const rate = orb.length
         ? `<p class="sum small">${Math.round(orb.at(-1)!).toLocaleString("en-US")}<small>Chaos Orbs each</small></p>${
             orb.length > 2
@@ -70,7 +79,7 @@ export function economyPage(app: App): Page {
           <div>${part("Loot by category", categoryShares(splitOf(loot.rows), divine, loot.rows))}</div>
           <div>${part("Divine Orb", rate)}</div></div>
         <div class="two">${bySession("Value per map by session", perMap)}${bySession("Value per hour by session", (s) => s.perHour)}</div>
-        ${part("Dearest items, then and now", table({ id: "dear", columns: cols, rows: dear, sort, key: (r) => `${r.base}${r.name}${r.rarity}`, none: "Nothing you picked up has a price yet." }), { cls: "flat" })}</div>`;
+        ${maps}${part("Dearest items, then and now", table({ id: "dear", columns: cols, rows: dear, sort, key: (r) => `${r.base}${r.name}${r.rarity}`, none: "Nothing you picked up has a price yet." }), { cls: "flat" })}</div>`;
     },
     act(what, b) {
       if (what !== "sort") return false;

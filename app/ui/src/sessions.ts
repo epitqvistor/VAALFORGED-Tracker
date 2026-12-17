@@ -1,7 +1,8 @@
 // What every page says about a session in the same words.
-import type { HistoryRow, MapView, PricesView, SessionView } from "./api";
-import { change, clock, money, when } from "./format";
+import type { Cost, HistoryRow, MapView, PricesView, SessionView } from "./api";
+import { change, clock, money, plural, when } from "./format";
 import { splitOf, type Stat, tip } from "./kit";
+import { COST, gain, PROFIT, profitOf } from "./profit";
 
 export const title = (s: { name: string | null; started: number }) => s.name ?? when(s.started);
 
@@ -20,6 +21,8 @@ export interface Numbers {
   chaos: number | null;
   divine: number | null;
   perHour: number | null;
+  cost: number | null;
+  costed: number;
   live: boolean;
 }
 
@@ -31,6 +34,8 @@ export const numbersOf = (s: SessionView): Numbers => ({
   chaos: s.chaos,
   divine: s.divine,
   perHour: s.perHour,
+  cost: s.cost,
+  costed: s.maps.filter((m) => m.cost !== null).length,
   live: s.maps.some((m) => m.live),
 });
 
@@ -46,14 +51,24 @@ export const COMPLETED = "Completed: the server counted the map as finished, usu
 export const HOURLY = "Value per hour of time in maps. Shown after 10 minutes, so that one early drop does not make it absurd";
 export const PICKUPS = "Pickups in maps; a stack counts once";
 
+/** Said wherever a cost leaves maps out, or the profit would look better than it is. */
+const missing = (n: Numbers) => (n.costed < n.maps ? `.\nThe cost of ${plural(n.maps - n.costed, "map")} is not known and counts as nothing` : "");
+
 export function stats(n: Numbers): Stat[] {
   return [
     { label: "Time in maps", value: ticking(n.seconds, n.live), tip: "Time spent inside maps, without the hideout" },
     { label: "Maps", value: String(n.maps), note: `${n.completed} completed`, tip: COMPLETED },
     { label: "Per map", value: n.maps ? money(perMap(n), n.divine) : "–" },
     { label: "Per hour", value: n.perHour === null ? "" : money(n.perHour, n.divine), note: n.perHour === null ? "after 10 min" : "", tip: HOURLY },
-    { label: "Average map", value: n.maps ? clock(n.seconds / n.maps) : "–" },
-    { label: "Items", value: n.items.toLocaleString("en-US"), tip: PICKUPS },
+    ...(n.cost === null
+      ? [
+          { label: "Average map", value: n.maps ? clock(n.seconds / n.maps) : "–" },
+          { label: "Items", value: n.items.toLocaleString("en-US"), tip: PICKUPS },
+        ]
+      : [
+          { label: "Cost of maps", value: money(n.cost, n.divine), note: n.costed < n.maps ? `of ${n.costed} in ${n.maps}` : "", tip: COST + missing(n) },
+          { label: "Profit", value: gain(profitOf(n), n.divine), tip: PROFIT + missing(n) },
+        ]),
   ];
 }
 
@@ -74,8 +89,9 @@ export function carried<R extends { chaos: number | null; divine: number | null 
   return rows.map((r) => {
     const k = today && r.divine ? today / r.divine : 1;
     const scaled: Record<string, unknown> = { ...r, divine: today };
-    for (const key of ["chaos", "perHour"]) if (typeof scaled[key] === "number") scaled[key] = (scaled[key] as number) * k;
+    for (const key of ["chaos", "perHour", "cost"]) if (typeof scaled[key] === "number") scaled[key] = (scaled[key] as number) * k;
     for (const key of ["bars", "split"]) if (scaled[key]) scaled[key] = (scaled[key] as number[]).map((v) => v * k);
+    if (scaled.costs) scaled.costs = (scaled.costs as Cost[]).map((c) => ({ ...c, chaos: c.chaos === null ? null : c.chaos * k }));
     return scaled as R;
   });
 }

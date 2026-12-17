@@ -1,33 +1,44 @@
 //! The history file: sessions, their maps, the time in them and what was picked up.
 
 use crate::engine::EngineError;
-use crate::events::{Pickup, Rarity};
+use crate::events::{Opened, Pickup, Rarity};
 use crate::prices::{Price, Priced};
-use crate::rules::{RunId, SessionId};
+use crate::rules::{RunId, SessionId, Spent};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use serde::{Serialize, de::DeserializeOwned};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
 
 const TABLES: &str = "
 create table sessions(id integer primary key, name text, started integer not null, ended integer, asks_about integer);
 create table runs(id integer primary key, session integer not null references sessions on delete cascade, area text not null,
-  seed integer not null, name text not null, rune text, started integer not null, completed integer not null default 0);
+  seed integer not null, name text not null, rune text, started integer not null, completed integer not null default 0,
+  opened text);
 create table visits(id integer primary key, run integer not null references runs on delete cascade, area text not null,
   seed integer not null, entered integer not null, left integer);
 create table pickups(id integer primary key, run integer not null references runs on delete cascade, t integer not null,
   base text not null, name text not null, count integer not null, rarity text not null, item_level integer not null,
   identified integer not null, chaos real, divine real, priced text);
+create table costs(id integer primary key, run integer not null references runs on delete cascade, t integer not null,
+  base text not null, name text not null, count integer not null, rolling integer not null, chaos real, priced text);
 create table state(key text primary key, value text not null);
 create index runs_of_session on runs(session);
 create index visits_of_run on visits(run);
 create index pickups_of_run on pickups(run);
-pragma user_version = 2;";
+create index costs_of_run on costs(run);
+pragma user_version = 3;";
 
 /// `priced`: "market" or "older"; null for what version 1 stored.
-const FROM_1: &str = "alter table pickups add column priced text; pragma user_version = 2;";
+const FROM_1: &str = "alter table pickups add column priced text;";
+
+/// `opened`: the map's modifiers and the like as JSON; null for a map whose opening was not seen.
+const FROM_2: &str = "alter table runs add column opened text;
+create table costs(id integer primary key, run integer not null references runs on delete cascade, t integer not null,
+  base text not null, name text not null, count integer not null, rolling integer not null, chaos real, priced text);
+create index costs_of_run on costs(run);
+pragma user_version = 3;";
 
 pub struct Store(Connection);
 
@@ -44,6 +55,17 @@ pub struct RunRow {
     pub name: String,
     pub rune: Option<String>,
     pub completed: bool,
+    pub opened: Option<Opened>,
+}
+
+pub struct CostRow {
+    pub base: String,
+    pub name: String,
+    pub count: u32,
+    pub rolling: bool,
+    /// For one item.
+    pub chaos: Option<f64>,
+    pub priced: Option<Priced>,
 }
 
 pub struct VisitRow {
@@ -71,6 +93,21 @@ fn session_row(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> {
     Ok(SessionRow { id: r.get(0)?, name: r.get(1)?, started: r.get(2)?, ended: r.get(3)?, asks_about: r.get(4)? })
 }
 
+fn priced(text: Option<&str>) -> Option<Priced> {
+    match text? {
+        "market" => Some(Priced::Market),
+        "older" => Some(Priced::Older),
+        _ => None,
+    }
+}
+
+const fn word(priced: Priced) -> &'static str {
+    match priced {
+        Priced::Market => "market",
+        Priced::Older => "older",
+    }
+}
+
 /// Gives every opening its own name for what it writes.
 static OPENED: AtomicU32 = AtomicU32::new(0);
 
@@ -80,10 +117,12 @@ impl Store {
         db.pragma_update(None, "journal_mode", "wal")?;
         db.pragma_update(None, "foreign_keys", true)?;
         let version = |db: &Connection| db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0));
-        if version(&db)? == 1 {
+        let old = version(&db)?;
+        if (1..VERSION).contains(&old) {
             // The old history stays beside it, for going back to the older program. Under its name only once it is whole.
-            let copy = path.with_file_name("history-v1.db");
-            let draft = path.with_file_name(format!("history-v1.{}-{}.tmp", std::process::id(), OPENED.fetch_add(1, Relaxed)));
+            let copy = path.with_file_name(format!("history-v{old}.db"));
+            let draft =
+                path.with_file_name(format!("history-v{old}.{}-{}.tmp", std::process::id(), OPENED.fetch_add(1, Relaxed)));
             let _ = std::fs::remove_file(&draft);
             db.execute("vacuum into ?1", [draft.to_string_lossy()])?;
             std::fs::rename(&draft, &copy)?;
@@ -92,7 +131,11 @@ impl Store {
         let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         match version(&tx)? {
             0 => tx.execute_batch(TABLES)?,
-            1 => tx.execute_batch(FROM_1)?,
+            1 => {
+                tx.execute_batch(FROM_1)?;
+                tx.execute_batch(FROM_2)?;
+            }
+            2 => tx.execute_batch(FROM_2)?,
             VERSION => {}
             _ => return Err(EngineError::Newer),
         }
@@ -153,8 +196,34 @@ impl Store {
     /// A session's maps in the order they were opened.
     pub fn runs(&self, session: SessionId) -> rusqlite::Result<Vec<RunRow>> {
         self.0
-            .prepare_cached("select id, name, rune, completed from runs where session = ?1 order by started, id")?
-            .query_map([session], |r| Ok(RunRow { id: r.get(0)?, name: r.get(1)?, rune: r.get(2)?, completed: r.get(3)? }))?
+            .prepare_cached("select id, name, rune, completed, opened from runs where session = ?1 order by started, id")?
+            .query_map([session], |r| {
+                let opened: Option<String> = r.get(4)?;
+                Ok(RunRow {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    rune: r.get(2)?,
+                    completed: r.get(3)?,
+                    opened: opened.and_then(|text| serde_json::from_str(&text).ok()),
+                })
+            })?
+            .collect()
+    }
+
+    /// What went into a map, in the order it was written down.
+    pub fn costs(&self, run: RunId) -> rusqlite::Result<Vec<CostRow>> {
+        self.0
+            .prepare_cached("select base, name, count, rolling, chaos, priced from costs where run = ?1 order by id")?
+            .query_map([run], |r| {
+                Ok(CostRow {
+                    base: r.get(0)?,
+                    name: r.get(1)?,
+                    count: r.get(2)?,
+                    rolling: r.get(3)?,
+                    chaos: r.get(4)?,
+                    priced: priced(r.get_ref(5)?.as_str_or_null()?),
+                })
+            })?
             .collect()
     }
 
@@ -184,11 +253,7 @@ impl Store {
                     },
                     chaos: r.get(5)?,
                     divine: r.get(6)?,
-                    priced: match r.get_ref(7)?.as_str_or_null()? {
-                        Some("market") => Some(Priced::Market),
-                        Some("older") => Some(Priced::Older),
-                        _ => None,
-                    },
+                    priced: priced(r.get_ref(7)?.as_str_or_null()?),
                 })
             })?
             .collect()
@@ -251,6 +316,18 @@ impl Writer<'_> {
         self.run("update runs set completed = 1 where id = ?1", [run])
     }
 
+    pub fn run_opened(&self, run: RunId, stats: &Opened) -> rusqlite::Result<()> {
+        let text = serde_json::to_string(stats).map_err(|e| rusqlite::Error::ToSqlConversionFailure(Box::new(e)))?;
+        self.run("update runs set opened = ?2 where id = ?1", params![run, text])
+    }
+
+    pub fn spent(&self, run: RunId, s: &Spent, price: Option<Price>) -> rusqlite::Result<()> {
+        self.run(
+            "insert into costs(run, t, base, name, count, rolling, chaos, priced) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![run, s.t, s.base, s.name, s.count, s.rolling, price.map(|p| p.chaos), price.map(|p| word(p.priced))],
+        )
+    }
+
     pub fn visit_opened(&self, run: RunId, area: &str, seed: u32, t: i64) -> rusqlite::Result<()> {
         self.run("insert into visits(run, area, seed, entered) values (?1, ?2, ?3, ?4)", params![run, area, seed, t])
     }
@@ -266,10 +343,7 @@ impl Writer<'_> {
             Rarity::Rare => "rare",
             Rarity::Unique => "unique",
         };
-        let priced = price.map(|p| match p.priced {
-            Priced::Market => "market",
-            Priced::Older => "older",
-        });
+        let priced = price.map(|p| word(p.priced));
         self.run(
             "insert into pickups(run, t, base, name, count, rarity, item_level, identified, chaos, divine, priced)
              values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",

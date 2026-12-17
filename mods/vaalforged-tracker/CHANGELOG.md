@@ -5,6 +5,12 @@ All notable changes to this mod. Versions follow `<major>.<minor>.<patch>` and m
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Added
+- Writes down each map you open: its modifiers, item quantity, rarity, pack size, quality, and what the map device took.
+- Writes down each currency item you use on a map, for what rolling it cost.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

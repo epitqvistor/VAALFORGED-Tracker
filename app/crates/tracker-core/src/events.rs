@@ -23,6 +23,69 @@ pub enum EventKind {
     Pickup(Pickup),
     Completed,
     Alive,
+    Craft(Craft),
+    Open(Box<Open>),
+}
+
+/// A currency item used on a map.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Craft {
+    /// Which map it was before, and which it is now.
+    pub from: String,
+    pub to: String,
+    pub base: String,
+    pub name: String,
+    pub prices: PriceTable,
+}
+
+/// A map device that opened an area.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Open {
+    /// The area.
+    pub opens: String,
+    pub prices: PriceTable,
+    #[serde(flatten)]
+    pub stats: Opened,
+    /// Everything the device took, the map among it.
+    pub spent: Vec<Taken>,
+}
+
+/// What an opened area plays with.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Opened {
+    pub quantity: i64,
+    pub item_rarity: i64,
+    pub pack_size: i64,
+    /// `None` when fragments alone opened it.
+    pub map: Option<MapItem>,
+    pub mods: Vec<Mod>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapItem {
+    pub key: String,
+    pub base: String,
+    pub name: String,
+    pub rarity: Rarity,
+    pub quality: i64,
+    /// The row of the client's AlternateQualityTypes, for another kind of quality than the ordinary one.
+    pub quality_type: Option<i64>,
+    pub corrupted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Mod {
+    pub id: String,
+    pub stats: Vec<(String, i64)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Taken {
+    pub base: String,
+    pub name: String,
+    pub count: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -92,6 +155,33 @@ mod tests {
             identified: true,
             prices: PriceTable::Current,
         };
+        let taken = |base: &str, name: &str, count| Taken { base: base.into(), name: name.into(), count };
+        let open = Open {
+            opens: "MapWorldsDunes".into(),
+            prices: PriceTable::Current,
+            stats: Opened {
+                quantity: 96,
+                item_rarity: 45,
+                pack_size: 32,
+                map: Some(MapItem {
+                    key: "b2".into(),
+                    base: "Metadata/Items/Maps/MapKeyTier16".into(),
+                    name: "Map (Tier 16)".into(),
+                    rarity: Rarity::Rare,
+                    quality: 20,
+                    quality_type: Some(12),
+                    corrupted: true,
+                }),
+                mods: vec![Mod {
+                    id: "MapMonsterLife3".into(),
+                    stats: vec![("map_monsters_life_+%".into(), 40), ("map_item_drop_quantity_+%".into(), 13)],
+                }],
+            },
+            spent: vec![
+                taken("Metadata/Items/Maps/MapKeyTier16", "Map (Tier 16)", 1),
+                taken("Metadata/Items/Scarabs/ScarabMapsNew1", "Cartography Scarab", 2),
+            ],
+        };
         assert_eq!(
             events,
             [
@@ -100,6 +190,21 @@ mod tests {
                 at(1797469500000, EventKind::Completed),
                 at(1797469530000, EventKind::Alive),
                 at(1797469560000, EventKind::Leave { why: "left the area".into() }),
+                Event {
+                    area: "Hideout1".into(),
+                    seed: 1,
+                    ..at(
+                        1797469570000,
+                        EventKind::Craft(Craft {
+                            from: "a1".into(),
+                            to: "b2".into(),
+                            base: "Metadata/Items/Currency/CurrencyRerollRare".into(),
+                            name: "Chaos Orb".into(),
+                            prices: PriceTable::Current,
+                        })
+                    )
+                },
+                Event { area: "Hideout1".into(), seed: 1, ..at(1797469580000, EventKind::Open(Box::new(open))) },
             ]
         );
     }

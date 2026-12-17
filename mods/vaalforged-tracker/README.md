@@ -7,11 +7,13 @@ Author: Vaalytics · Version: see `mod.json` · Works with LocalExile 0.7.3-beta
 ## What it does
 
 Nothing changes in the game. While you play, the mod writes a line to `data/mods/vaalforged-tracker/events-<day>.jsonl`
-when you enter or leave an area, finish a map or pick up an item. The Vaalforged Tracker program reads that file and shows
+when you enter or leave an area, finish a map, pick up an item, use currency on a map or open one in the map device. The Vaalforged Tracker program reads that file and shows
 your maps, loot and its value. Days are UTC. Files older than 30 days are deleted.
 
 While your own stash is open it also writes what lies in each tab to `stash-<id>.json`, one file per account and league, and
 again when something in it changes. It only reads the stash. Guild and merchant tabs are left out.
+
+For a map you open it writes down the modifiers, item quantity, rarity, pack size and quality, and what the map device took.
 
 ## What is counted
 

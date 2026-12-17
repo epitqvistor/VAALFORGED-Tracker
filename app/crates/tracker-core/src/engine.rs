@@ -77,7 +77,7 @@ impl Engine {
         let lines = self.reader.poll()?;
         let Some((_, end)) = lines.last() else { return Ok(Vec::new()) };
         let end = end.clone();
-        if lines.iter().any(|(e, _)| matches!(e, Some(e) if matches!(e.kind, EventKind::Pickup(_)))) {
+        if lines.iter().any(|(e, _)| matches!(e, Some(e) if matches!(e.kind, EventKind::Pickup(_) | EventKind::Enter { .. }))) {
             self.prices.refresh();
         }
         let mut rules = self.rules.clone();
@@ -188,6 +188,12 @@ fn save(
             Change::VisitOpened { run, area, seed, t } => tx.visit_opened(run, &area, seed, t)?,
             Change::VisitClosed { run, t } => tx.visit_closed(run, t)?,
             Change::RunCompleted { run } => tx.run_completed(run)?,
+            Change::Opened { run, stats, spent } => {
+                tx.run_opened(run, &stats)?;
+                for s in &spent {
+                    tx.spent(run, s, prices.price(&s.base, s.prices, s.t))?;
+                }
+            }
             Change::Looted { run, t, mut pickup } => {
                 if let Some(name) = pickup.word.and_then(|w| data.word(w)) {
                     pickup.name = name.into();

@@ -30,3 +30,9 @@ Not tried on the development machine either:
         unique tabs included, and the counts of a few items match the game.
 22. [ ] Move an item between two tabs with the stash open: the page follows within a few seconds, and the game does not stutter.
 23. [ ] The Stash page shows no guild or merchant tabs, also when you had one of those open.
+24. [ ] Use 3 Chaos Orbs on a map, open it with two scarabs and go in: "Map and cost" shows the same modifiers, quantity, rarity
+        and pack size as the game does, 3 Chaos Orbs and both scarabs.
+25. [ ] Roll two maps one after the other and run the first: it costs only its own orbs.
+26. [ ] Put a rolled map into the stash, restart the server, take it out and run it: its orbs are still counted.
+27. [ ] Open a map with fragments alone, and enter a map a friend opened: the first has a cost, the second none.
+28. [ ] Update from 0.2.3: the old sessions have the same values and no cost, and `history-v2.db` lies beside `history.db`.

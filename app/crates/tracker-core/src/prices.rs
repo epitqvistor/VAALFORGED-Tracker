@@ -230,6 +230,9 @@ mod tests {
         assert!(p.available());
 
         std::fs::write(&file, good.replace("368.4", "400.5")).unwrap();
+        // Both writes can fall into one tick of the disk's clock, which the hours between real ones never do.
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(60);
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(later).unwrap();
         assert!(p.refresh());
         assert_eq!(p.divine(Current, NOW), Some(400.5));
     }

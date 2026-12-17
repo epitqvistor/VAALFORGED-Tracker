@@ -32,8 +32,36 @@ export interface MapView {
   live: boolean;
   completed: boolean;
   chaos: number | null;
+  /** Null when the opening was not seen; what has no price is left out. */
+  cost: number | null;
+  costs: Cost[];
+  opened: OpenedView | null;
   drops: Drop[];
   unpriced: { uniques: number; rares: number; other: number };
+}
+
+/** Some of what went into a map. */
+export interface Cost {
+  base: string;
+  name: string;
+  icon: string | null;
+  category: Category;
+  count: number;
+  /** For all of them. */
+  chaos: number | null;
+  worth: Worth;
+  /** Used on the map, not put into the map device. */
+  rolling: boolean;
+}
+
+/** What a map was like when it was opened. */
+export interface OpenedView {
+  quantity: number;
+  itemRarity: number;
+  packSize: number;
+  /** Null when fragments alone opened it. */
+  map: { name: string; rarity: Rarity; quality: number; qualityOf: string | null; corrupted: boolean } | null;
+  mods: string[];
 }
 
 export interface SessionView {
@@ -45,6 +73,8 @@ export interface SessionView {
   divine: number | null;
   seconds: number;
   perHour: number | null;
+  /** Null when it is not known of any map. */
+  cost: number | null;
   best: Drop | null;
   asksAbout: { hoursAgo: number } | null;
   maps: MapView[];
@@ -63,6 +93,9 @@ export interface HistoryRow {
   chaos: number | null;
   divine: number | null;
   perHour: number | null;
+  cost: number | null;
+  /** Of how many maps the cost is known. */
+  costed: number;
   best: Drop | null;
   bars: number[];
   /** Chaos by category, in the order of `CATEGORIES`. */
@@ -77,6 +110,8 @@ export interface OverlayView {
   ticking: boolean;
   chaos: number | null;
   divine: number | null;
+  /** Of the open map, else of the session. */
+  cost: number | null;
   maps: number;
   recent: Drop[];
   items: number;
@@ -86,6 +121,7 @@ export interface OverlayView {
     seconds: number;
     chaos: number | null;
     perHour: number | null;
+    cost: number | null;
     /** Of the maps left behind; no value when nothing in them has a price. */
     average: { chaos: number | null; seconds: number } | null;
     items: number;
@@ -107,6 +143,9 @@ export interface RunView {
   completed: boolean;
   chaos: number | null;
   divine: number | null;
+  cost: number | null;
+  costs: Cost[];
+  opened: OpenedView | null;
   items: number;
   best: Drop | null;
 }

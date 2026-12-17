@@ -1,11 +1,11 @@
 //! What the windows draw. `ui/src/api.ts` has the same shapes.
 
 use crate::engine::EngineError;
-use crate::events::Rarity;
+use crate::events::{Opened, Rarity};
 use crate::gamedata::{Category, GameData};
 use crate::prices::{Priced, Prices};
 use crate::rules::{RunId, SILENCE, SessionId};
-use crate::store::{PickupRow, RunRow, SessionRow, Store};
+use crate::store::{CostRow, PickupRow, RunRow, SessionRow, Store};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Write};
@@ -28,6 +28,8 @@ pub struct SessionView {
     pub seconds: i64,
     /// Chaos per hour in maps.
     pub per_hour: Option<f64>,
+    /// What went into the maps; `None` when that is not known of any.
+    pub cost: Option<f64>,
     pub best: Option<Drop>,
     pub asks_about: Option<Question>,
     pub maps: Vec<MapView>,
@@ -53,8 +55,51 @@ pub struct MapView {
     pub live: bool,
     pub completed: bool,
     pub chaos: Option<f64>,
+    /// `None`: nobody saw the map being opened. What has no price is left out.
+    pub cost: Option<f64>,
+    pub costs: Vec<Cost>,
+    pub opened: Option<OpenedView>,
     pub drops: Vec<Drop>,
     pub unpriced: Unpriced,
+}
+
+/// Some of what went into a map.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cost {
+    pub base: String,
+    pub name: String,
+    pub icon: Option<String>,
+    pub category: Category,
+    pub count: u32,
+    /// For all of them.
+    pub chaos: Option<f64>,
+    pub worth: Worth,
+    /// Used on the map, not put into the map device.
+    pub rolling: bool,
+}
+
+/// What a map was like.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedView {
+    pub quantity: i64,
+    pub item_rarity: i64,
+    pub pack_size: i64,
+    pub map: Option<MapItemView>,
+    /// As the game words them.
+    pub mods: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapItemView {
+    pub name: String,
+    pub rarity: Rarity,
+    pub quality: i64,
+    /// What a chisel's quality raises instead of the quantity: "Pack Size".
+    pub quality_of: Option<String>,
+    pub corrupted: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -121,6 +166,9 @@ pub struct HistoryRow {
     pub chaos: Option<f64>,
     pub divine: Option<f64>,
     pub per_hour: Option<f64>,
+    pub cost: Option<f64>,
+    /// Of how many maps the cost is known.
+    pub costed: usize,
     pub best: Option<Drop>,
     /// Each map's value in Chaos Orbs.
     pub bars: Vec<f64>,
@@ -139,6 +187,8 @@ pub struct OverlayView {
     pub ticking: bool,
     pub chaos: Option<f64>,
     pub divine: Option<f64>,
+    /// Of the open map, else of the session.
+    pub cost: Option<f64>,
     pub maps: usize,
     /// The last three pickups, newest first.
     pub recent: Vec<Drop>,
@@ -163,6 +213,7 @@ pub struct OverlaySession {
     pub seconds: i64,
     pub chaos: Option<f64>,
     pub per_hour: Option<f64>,
+    pub cost: Option<f64>,
     /// Of the maps left behind; `None` while there is none.
     pub average: Option<Average>,
     pub items: usize,
@@ -192,6 +243,9 @@ pub struct RunView {
     pub completed: bool,
     pub chaos: Option<f64>,
     pub divine: Option<f64>,
+    pub cost: Option<f64>,
+    pub costs: Vec<Cost>,
+    pub opened: Option<OpenedView>,
     pub items: usize,
     pub best: Option<Drop>,
 }
@@ -311,6 +365,8 @@ fn history_row(store: &Store, data: &GameData, row: SessionRow, divine_now: Opti
         chaos: s.chaos,
         divine: s.divine,
         per_hour: s.per_hour,
+        cost: s.cost,
+        costed: s.maps.iter().filter(|m| m.cost.is_some()).count(),
         best: s.best,
         bars: s.maps.iter().map(|m| m.chaos.unwrap_or(0.0)).collect(),
         split: split(&s.maps),
@@ -376,6 +432,7 @@ pub fn overlay_of(s: &SessionView, telling: f64) -> OverlayView {
         ticking: map.is_some(),
         chaos: map.map_or(s.chaos, |m| m.chaos),
         divine: s.divine,
+        cost: map.map_or(s.cost, |m| m.cost),
         maps: s.maps.len(),
         recent: newest(s, |_| true),
         items: map.map_or_else(|| items(&s.maps), |m| m.drops.len()),
@@ -385,6 +442,7 @@ pub fn overlay_of(s: &SessionView, telling: f64) -> OverlayView {
             seconds: s.seconds,
             chaos: s.chaos,
             per_hour: s.per_hour,
+            cost: s.cost,
             average,
             items: items(&s.maps),
             completed: s.maps.iter().filter(|m| m.completed).count(),
@@ -440,6 +498,9 @@ pub fn runs(store: &Store, data: &GameData, now: i64, divine_now: Option<f64>) -
                 completed: m.completed,
                 chaos: m.chaos,
                 divine: s.divine,
+                cost: m.cost,
+                costs: m.costs,
+                opened: m.opened,
                 items: m.drops.len(),
                 best,
             });
@@ -621,6 +682,7 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
     }
     let chaos = worth(maps.iter().flat_map(|m| &m.drops));
     let seconds = maps.iter().map(|m| m.seconds).sum();
+    let cost = maps.iter().any(|m| m.cost.is_some()).then(|| maps.iter().filter_map(|m| m.cost).sum());
     let asks_about = match row.asks_about {
         Some(older) => store.session(older)?.and_then(|o| o.ended).map(|e| Question { hours_ago: (row.started - e) / 3_600_000 }),
         None => None,
@@ -634,6 +696,7 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
         divine: divine.map(|(_, rate)| rate).or(divine_now),
         seconds,
         per_hour: chaos.filter(|_| seconds >= PER_HOUR_FROM).map(|c| c / seconds as f64 * 3600.0),
+        cost,
         best: best.map(|(_, d)| d),
         asks_about,
         maps,
@@ -702,6 +765,7 @@ fn map_view(
             }
         })
         .collect();
+    let costs: Vec<Cost> = store.costs(run.id)?.into_iter().map(|c| cost(data, c)).collect();
     Ok(MapView {
         id: run.id,
         name: run.name,
@@ -712,9 +776,41 @@ fn map_view(
         live,
         completed: run.completed,
         chaos: worth(&drops),
+        cost: run.opened.as_ref().map(|_| costs.iter().filter_map(|c| c.chaos).sum()),
+        costs,
+        opened: run.opened.map(|o| opened(data, o)),
         drops,
         unpriced,
     })
+}
+
+fn cost(data: &GameData, c: CostRow) -> Cost {
+    Cost {
+        icon: data.icon(&c.base).map(Into::into),
+        category: data.category(&c.base, Rarity::Normal),
+        chaos: c.chaos.map(|each| each * f64::from(c.count)),
+        worth: Worth::of(c.priced, data.traded(&c.base)),
+        base: c.base,
+        name: c.name,
+        count: c.count,
+        rolling: c.rolling,
+    }
+}
+
+fn opened(data: &GameData, o: Opened) -> OpenedView {
+    OpenedView {
+        quantity: o.quantity,
+        item_rarity: o.item_rarity,
+        pack_size: o.pack_size,
+        mods: o.mods.iter().flat_map(|m| data.mod_lines(&m.stats)).collect(),
+        map: o.map.map(|m| MapItemView {
+            quality_of: m.quality_type.and_then(|kind| data.quality(kind)).map(Into::into),
+            name: m.name,
+            rarity: m.rarity,
+            quality: m.quality,
+            corrupted: m.corrupted,
+        }),
+    }
 }
 
 #[cfg(test)]

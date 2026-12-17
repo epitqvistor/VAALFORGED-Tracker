@@ -1,9 +1,10 @@
 import type { LootView, PricesView, RunView } from "../api";
 import { columns } from "../charts";
 import { badge, painting } from "../dom";
-import { clock, day, esc, money, plural, time } from "../format";
+import { clock, day, esc, money, plural, signed, time } from "../format";
 import { button, type Column, empty, head, itemName, PAGE, part, resort, search, select, type Sort, strip, table, tabs, tip, value } from "../kit";
 import type { App, Page } from "../page";
+import { comparable, COST, costList, finding, gain, type Group, groups, mean, PROFIT, profitOf, spentOn, UNKNOWN, type Way, WAYS } from "../profit";
 import { carried, COMPLETED, done, ticking, title } from "../sessions";
 
 /** All runs of one map. */
@@ -18,7 +19,16 @@ export interface Kind {
   each: number | null;
   perHour: number | null;
   best: number | null;
+  /** Both per run, of those maps whose cost is known. */
+  cost: number | null;
+  profit: number | null;
 }
+
+/** Says which maps an average of costs is made of, when it is not all of them. */
+const partly = (runs: readonly RunView[]) => {
+  const known = runs.filter((r) => r.cost !== null).length;
+  return known < runs.length ? `.\nOnly of the ${known} in ${runs.length} maps whose cost is known` : "";
+};
 
 /** Before this much time in a map, its value per hour would be chance. */
 const HOURLY_FROM = 600;
@@ -39,6 +49,7 @@ export function kinds(runs: readonly RunView[]): Kind[] {
       each: chaos === null ? null : chaos / own.length,
       perHour: chaos === null || seconds < HOURLY_FROM ? null : (chaos / seconds) * 3600,
       best: values.length ? Math.max(...values) : null,
+      cost: mean(own, (r) => r.cost), profit: mean(own, profitOf),
     };
   });
 }
@@ -57,13 +68,14 @@ export function sessionChoice(runs: readonly RunView[], now: string): string {
 export function mapsPage(app: App): Page {
   let runs: RunView[] | null = null;
   let loot: LootView | null = null;
-  let view: "kinds" | "runs" = "kinds";
+  let view: "kinds" | "runs" | "pays" = "kinds";
+  let way: Way = "mods";
   let session = "";
   let query = "";
   let chosen: string | null = null;
   /** The richest map lies open at first; not again once the player closed it. */
   let opened = false;
-  let sorts: Record<"kinds" | "runs", Sort> = { kinds: { key: "each", down: true }, runs: { key: "started", down: true } };
+  let sorts: Record<"kinds" | "runs" | "pays", Sort> = { pays: { key: "profit", down: true }, kinds: { key: "each", down: true }, runs: { key: "started", down: true } };
   let limit = PAGE;
 
   const shown = () => {
@@ -83,7 +95,7 @@ export function mapsPage(app: App): Page {
       <div class="scroll" data-k="side-${esc(k.name)}">
       ${strip([
         { label: "Per run", value: money(k.each, divine) },
-        { label: "Best run", value: money(k.best, divine) },
+        k.cost === null ? { label: "Best run", value: money(k.best, divine) } : { label: "Profit", value: gain(k.profit, divine), tip: `${PROFIT}, per run.\nCost ${money(k.cost, divine)} a map${partly(k.runs)}` },
         { label: "Time", value: clock(k.seconds / k.runs.length), tip: "On average" },
       ])}
       ${part(k.runs.length > 40 ? "Last 40 runs" : "Every run", columns({
@@ -93,6 +105,7 @@ export function mapsPage(app: App): Page {
       ${part("What it gave", gave.length
         ? `<ol class="best">${gave.map((r) => `<li data-k="${esc(r.base + r.name + r.rarity)}">${itemName(r)}<small>${r.count > 1 ? `× ${r.count.toLocaleString("en-US")}` : ""}</small>${value(r.chaos, loot!.divine, r.worth)}</li>`).join("")}</ol>`
         : `<p class="nothing">Nothing was picked up here.</p>`)}
+      ${k.cost === null ? "" : part("What it cost", costList(spentOn(k.runs).slice(0, 8), divine, "Nothing went into these maps."))}
       </div></aside>`;
   };
 
@@ -125,11 +138,14 @@ export function mapsPage(app: App): Page {
       const seconds = rows.reduce((n, r) => n + r.seconds, 0);
       const priced = rows.some((r) => r.chaos !== null);
       const sum = rows.reduce((n, r) => n + (r.chaos ?? 0), 0);
+      const known = rows.filter((r) => r.cost !== null).length;
+      const costed = known > 0;
       const runTip = (r: RunView) => `${r.name}, ${day(r.started)} at ${time(r.started)}\n${clock(r.seconds)} inside`;
       const numbers = strip([
         { label: "Maps", value: rows.length.toLocaleString("en-US"), note: `${rows.filter((r) => r.completed).length} completed`, tip: COMPLETED },
         { label: "Average time", value: rows.length ? clock(seconds / rows.length) : "0:00" },
         { label: "Average value", value: money(priced ? sum / rows.length : null, divine) },
+        ...(costed ? [{ label: "Average cost", value: money(mean(rows, (r) => r.cost), divine), note: known < rows.length ? `${known} maps` : "", tip: COST + partly(rows) }, { label: "Average profit", value: gain(mean(rows, profitOf), divine), note: known < rows.length ? `${known} maps` : "", tip: PROFIT + partly(rows) }] : []),
         ...(high && low && high !== low
           ? [
               { label: "Best map", value: money(high.chaos, divine), note: esc(high.name), tip: runTip(high) },
@@ -145,6 +161,7 @@ export function mapsPage(app: App): Page {
         { key: "time", label: "Average time", num: true, by: (k) => k.seconds / k.runs.length, cell: (k) => clock(k.seconds / k.runs.length) },
         { key: "best", label: "Best run", num: true, by: (k) => k.best, cell: (k) => money(k.best, divine), cls: "soft c-best" },
         { key: "hour", label: "Per hour", num: true, by: (k) => k.perHour, cell: (k) => (k.perHour === null ? `<span class="none"${tip("Shown after 10 minutes in this map")}>–</span>` : money(k.perHour, divine)), cls: "c-hour" },
+        ...(costed ? [{ key: "cost", label: "Cost", num: true, by: (k: Kind) => k.cost, cell: (k: Kind) => (k.cost === null ? "–" : money(k.cost, divine)), cls: "soft c-cost" }, { key: "profit", label: "Profit per run", num: true, by: (k: Kind) => k.profit, cell: (k: Kind) => `<span${tip(PROFIT + partly(k.runs))}>${gain(k.profit, divine)}</span>` }] : []),
         { key: "each", label: "Value per run", num: true, by: (k) => k.each, cls: "barcell", cell: (k) => `<span class="worth">${money(k.each, divine)}</span><span class="track"><i style="width:${(((k.each ?? 0) / most) * 100).toFixed(1)}%"></i></span>` },
       ];
       const runCols: Column<RunView>[] = [
@@ -154,15 +171,43 @@ export function mapsPage(app: App): Page {
         { key: "time", label: "Time inside", num: true, by: (r) => r.seconds, cell: (r) => ticking(r.seconds, r.live) },
         { key: "items", label: "Items", num: true, by: (r) => r.items, cell: (r) => String(r.items) },
         { key: "best", label: "Best drop", by: (r) => r.best?.chaos ?? null, cell: (r) => (r.best ? itemName(r.best) : ""), cls: "c-drop", first: "down" },
+        ...(costed
+          ? [
+              ...([["quantity", "Quantity"], ["itemRarity", "Rarity"], ["packSize", "Pack size"]] as const).map(([key, label]) => ({
+                key, label, num: true, by: (r: RunView) => r.opened?.[key] ?? null, cell: (r: RunView) => (r.opened ? `${r.opened[key]}%` : `<span class="none"${tip(UNKNOWN)}>–</span>`), cls: "soft c-roll",
+              })),
+              { key: "cost", label: "Cost", num: true, by: (r: RunView) => r.cost, cell: (r: RunView) => (r.cost === null ? "–" : money(r.cost, divine)), cls: "soft c-cost" },
+            ]
+          : []),
         { key: "chaos", label: "Value", num: true, by: (r) => r.chaos, cell: (r) => `<span class="worth">${money(r.chaos, divine)}</span>` },
+        ...(costed ? [{ key: "profit", label: "Profit", num: true, by: profitOf, cell: (r: RunView) => gain(profitOf(r), divine) }] : []),
       ];
+      const payCols: Column<Group>[] = [
+        { key: "label", label: WAYS.find(([id]) => id === way)![1], cls: "wide", by: (g) => g.key, cell: (g) => `<b title="${esc(g.label)}">${esc(g.label)}</b>` },
+        { key: "runs", label: "Runs", num: true, by: (g) => g.runs, cell: (g) => String(g.runs) },
+        { key: "time", label: "Average time", num: true, by: (g) => g.seconds, cell: (g) => clock(g.seconds), cls: "soft" },
+        { key: "cost", label: "Cost", num: true, by: (g) => g.cost, cell: (g) => money(g.cost, divine), cls: "soft" },
+        { key: "chaos", label: "Value", num: true, by: (g) => g.chaos, cell: (g) => `<span class="worth">${money(g.chaos, divine)}</span>` },
+        { key: "profit", label: "Profit per run", num: true, by: (g) => g.profit, cell: (g) => gain(g.profit, divine) },
+        { key: "hour", label: "Profit per hour", num: true, by: (g) => g.perHour, cell: (g) => (g.perHour === null ? `<span class="none"${tip("Shown after 10 minutes in such maps")}>–</span>` : gain(g.perHour, divine)) },
+        { key: "ahead", label: "Against other maps", num: true, by: (g) => g.ahead, cell: (g) => (g.ahead === null ? `<span class="none"${tip("Every map is like this")}>–</span>` : g.sure ? gain(g.ahead, divine) : `<span class="soft"${tip("May be chance: too few maps, or single drops decide it")}>${signed(g.ahead, divine)} ?</span>`) },
+      ];
+      const viewTabs = tabs("view", view, [["kinds", "By map"], ["runs", "Every run"], ["pays", "What pays"]], "What to list");
+      if (view === "pays") {
+        const all = groups(rows, way);
+        return `${head("Maps", line, sessionChoice(runs, session))}${numbers}
+          <div class="bar" data-k="bar">${viewTabs}${search("query", query, "Find a map")}<span class="space"></span><span class="soft">Compare by</span>${select("way", way, WAYS.map(([id, label]) => [id, label]), "Compare by")}</div>
+          ${comparable(rows).length
+            ? `<p class="say" data-k="say">${finding(all, divine)}</p><div class="split alone" data-k="split">${table({ id: "pays", columns: payCols, rows: all, sort: sorts.pays, key: (g) => g.key, cls: (g) => (g.sure ? "" : "few"), limit, none: "None of these maps had one." })}</div>`
+            : empty("Nothing to compare yet", `Modifiers, quantity and cost are written down for every map you open from now on. ${UNKNOWN}.`)}`;
+      }
       const none = "No map has that name.";
       const list =
         view === "kinds"
           ? table({ id: "kinds", columns: kindCols, rows: byKind, sort: sorts.kinds, key: (k) => k.name, pick: "kind", chosen: (k) => k.name === chosen, limit, none })
           : table({ id: "runs", columns: runCols, rows, sort: sorts.runs, key: (r) => r.id, pick: "run", chosen: (r) => r.name === chosen, limit, none });
       return `${head("Maps", line, sessionChoice(runs, session))}${numbers}
-        <div class="bar" data-k="bar">${tabs("view", view, [["kinds", "By map"], ["runs", "Every run"]], "What to list")}${search("query", query, "Find a map")}<span class="space"></span>${pick ? button("unpick", "Close details", "quiet") : `<span class="soft">Choose a map to see what it gave</span>`}</div>
+        <div class="bar" data-k="bar">${viewTabs}${search("query", query, "Find a map")}<span class="space"></span>${pick ? button("unpick", "Close details", "quiet") : `<span class="soft">Choose a map to see what it gave</span>`}</div>
         <div class="split right${pick ? "" : " alone"}" data-k="split">${list}${pick ? side(pick, divine) : ""}</div>`;
     },
     async act(what, b) {
@@ -182,6 +227,7 @@ export function mapsPage(app: App): Page {
     input(c) {
       if (c.dataset.in === "query") query = c.value.trim();
       if (c.dataset.in === "session") session = c.value;
+      if (c.dataset.in === "way") [way, sorts] = [c.value as Way, { ...sorts, pays: { key: "profit", down: true } }];
       limit = PAGE;
       app.redraw();
       if (c.dataset.in === "session" && chosen !== null) void loadLoot().then(app.redraw);

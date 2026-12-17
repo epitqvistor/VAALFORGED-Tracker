@@ -41,7 +41,7 @@ You also need:
 1. In Waypoint's **Browse** panel add `https://github.com/epitqvistor/VAALFORGED-Tracker`, install the mod
    **Vaalforged Tracker** and restart LocalExile.
 2. Install and turn on **Live Economy** as well, for the prices.
-3. Run `Vaalforged Tracker_0.2.3_x64-setup.exe`, which for now you have to build yourself (below). It installs for your user only and needs no administrator rights.
+3. Run `Vaalforged Tracker_0.3.0_x64-setup.exe`, which for now you have to build yourself (below). It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
 4. Start the program and choose your LocalExile folder: the one that holds `Client` and `data`.
@@ -54,16 +54,25 @@ one starts, and the tracker asks whether you would rather continue the old one. 
 | Page | What it is for |
 |---|---|
 | **Overview** | the running session at a glance, or the last one: value, time, best drop, latest valuable drops, value per hour from session to session |
-| **Session** | the running session: each map and every pickup, with search, categories, sorting and charts |
-| **Maps** | every run of every session: which maps pay best, and what each one gave |
+| **Session** | the running session: each map and every pickup, with search, categories, sorting and charts; what each map was like and what it cost |
+| **Maps** | every run of every session: which maps pay best, what each one gave and cost; **What pays** compares them by modifier, quantity, rarity, pack size, quality or scarab |
 | **Loot** | everything you ever picked up, by category, with each find and what the item is worth now |
 | **Stash** | every tab of your stash with its value, and what each thing in it is worth now |
-| **Economy** | what your loot is worth and how sure that is, and how prices moved |
+| **Economy** | what your loot is worth and how sure that is, what went into your maps, and how prices moved |
 | **History** | saved sessions: search, sort, rename, delete, and compare two to four of them |
 | **Settings** | theme, overlay, currency, what counts as valuable, export to CSV, where your data lies |
 
 **The stash** is read while you have it open in the game, so open it once and the page fills a moment later. It shows what was
 there when you last had it open, at the prices of now. Guild and merchant tabs are left out. This needs version 0.2.0 of the mod.
+
+**Cost and profit.** A map costs what went into the map device beside it, such as scarabs and fragments, and the currency you
+used on it, at the prices of that time: 14 Chaos Orbs of rolling are 14 c. The cost follows the map, so a map rolled today and run
+tomorrow costs tomorrow's session. Profit is the value of the loot without that cost. Maps themselves have no price on the
+exchange, so they are listed without one, and a map you never run costs nothing. Only maps you open yourself are counted, from
+version 0.3.0 of the mod on; older ones show no cost. Crafting at the map device or a bench is not seen.
+
+**What pays** holds the maps with one modifier against all your other maps. Single drops swing such numbers a lot, so a difference
+that luck alone could explain is marked with a question mark.
 
 **The overlay** has two modes. *Compact* is the band: this map's time and loot, the number of the map, the session's time and
 value. *Expanded* hangs a panel under it: the session per hour and per map, this map against your average, its loot by category and
@@ -80,7 +89,7 @@ You can close the program while you play. The mod keeps writing, and the program
 picked up by pets. Uniques and rares are listed without a price.
 
 The program keeps its history, settings and converted pictures in `%APPDATA%\Vaalforged Tracker`.
-Version 0.2 converts the history of 0.1 once and leaves a copy of it there as `history-v1.db`.
+Version 0.3 converts an older history once and leaves a copy of it there as `history-v1.db` or `history-v2.db`.
 
 ## Build
 

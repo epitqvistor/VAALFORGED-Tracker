@@ -21,6 +21,9 @@ export function money(chaos: number | null, divine: number | null): string {
   return `${number(chaos, chaos === 0 || chaos >= 9.95 ? 0 : 1)} c`;
 }
 
+/** A gain or a loss: +1.2 div, −27 c. */
+export const signed = (chaos: number, divine: number | null) => `${chaos < 0 ? "\u2212" : "+"}${money(Math.abs(chaos), divine)}`;
+
 /** The same for an axis: 75k div. */
 export function short(chaos: number, divine: number | null): string {
   const [v, unit] = inDivine(chaos, divine) ? [chaos / divine, "div"] : [chaos, "c"];

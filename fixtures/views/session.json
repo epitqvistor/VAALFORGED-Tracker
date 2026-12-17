@@ -13,12 +13,15 @@
     "worth": "market"
   },
   "chaos": 387.25999999999993,
+  "cost": 27.0,
   "divine": 368.4,
   "id": 1,
   "maps": [
     {
       "chaos": 372.35999999999996,
       "completed": true,
+      "cost": null,
+      "costs": [],
       "drops": [
         {
           "at": 20,
@@ -61,6 +64,7 @@
       "id": 1,
       "live": false,
       "name": "Dunes",
+      "opened": null,
       "rune": "Art/Dunes.dds",
       "seconds": 140,
       "started": 1797469244000,
@@ -73,6 +77,49 @@
     {
       "chaos": 12.5,
       "completed": true,
+      "cost": 27.0,
+      "costs": [
+        {
+          "base": "Metadata/Items/Maps/MapKeyTier16",
+          "category": "map",
+          "chaos": null,
+          "count": 1,
+          "icon": null,
+          "name": "Map (Tier 16)",
+          "rolling": false,
+          "worth": "untraded"
+        },
+        {
+          "base": "Metadata/Items/Currency/CurrencyAddModToRare",
+          "category": "currency",
+          "chaos": 25.0,
+          "count": 2,
+          "icon": null,
+          "name": "Exalted Orb",
+          "rolling": false,
+          "worth": "market"
+        },
+        {
+          "base": "Metadata/Items/Currency/CurrencyUpgradeToRare",
+          "category": "currency",
+          "chaos": null,
+          "count": 1,
+          "icon": null,
+          "name": "Orb of Alchemy",
+          "rolling": true,
+          "worth": "untraded"
+        },
+        {
+          "base": "Metadata/Items/Currency/CurrencyRerollRare",
+          "category": "currency",
+          "chaos": 2.0,
+          "count": 2,
+          "icon": null,
+          "name": "Chaos Orb",
+          "rolling": true,
+          "worth": "market"
+        }
+      ],
       "drops": [
         {
           "at": 40,
@@ -103,6 +150,22 @@
       "id": 2,
       "live": false,
       "name": "Strand",
+      "opened": {
+        "itemRarity": 45,
+        "map": {
+          "corrupted": false,
+          "name": "Map (Tier 16)",
+          "quality": 20,
+          "qualityOf": "Pack Size",
+          "rarity": "rare"
+        },
+        "mods": [
+          "40% more Monster Life",
+          "Players are Cursed with Vulnerability"
+        ],
+        "packSize": 32,
+        "quantity": 96
+      },
       "rune": null,
       "seconds": 150,
       "started": 1797469428000,
@@ -115,6 +178,8 @@
     {
       "chaos": 2.0,
       "completed": true,
+      "cost": null,
+      "costs": [],
       "drops": [
         {
           "at": 15,
@@ -145,6 +210,7 @@
       "id": 3,
       "live": false,
       "name": "Vault",
+      "opened": null,
       "rune": null,
       "seconds": 104,
       "started": 1797469628000,
@@ -157,6 +223,8 @@
     {
       "chaos": 0.4,
       "completed": false,
+      "cost": null,
+      "costs": [],
       "drops": [
         {
           "at": 10,
@@ -175,6 +243,7 @@
       "id": 4,
       "live": false,
       "name": "Dunes",
+      "opened": null,
       "rune": "Art/Dunes.dds",
       "seconds": 40,
       "started": 1797470080000,
@@ -187,11 +256,14 @@
     {
       "chaos": 0.0,
       "completed": false,
+      "cost": null,
+      "costs": [],
       "drops": [],
       "ended": 1797470474000,
       "id": 5,
       "live": false,
       "name": "Strand",
+      "opened": null,
       "rune": null,
       "seconds": 72,
       "started": 1797470402000,
@@ -204,6 +276,8 @@
     {
       "chaos": null,
       "completed": true,
+      "cost": null,
+      "costs": [],
       "drops": [
         {
           "at": 12,
@@ -222,6 +296,7 @@
       "id": 6,
       "live": false,
       "name": "Vault",
+      "opened": null,
       "rune": null,
       "seconds": 78,
       "started": 1797470518000,

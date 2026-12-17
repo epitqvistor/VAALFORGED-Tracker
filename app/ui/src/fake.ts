@@ -13,7 +13,7 @@ export const drop = (name: string, count: number, chaos: number | null, more: Pa
 export const map = (id: number, seconds: number, drops: Drop[], more: Partial<MapView> = {}): MapView => ({
   id, name: "Dunes", rune: null, started: 0, ended: 1, seconds, live: false, completed: true,
   chaos: drops.some((d) => d.chaos !== null) ? drops.reduce((sum, d) => sum + (d.chaos ?? 0), 0) : drops.length ? null : 0,
-  drops, unpriced: { uniques: 0, rares: 0, other: 0 }, ...more,
+  cost: null, costs: [], opened: null, drops, unpriced: { uniques: 0, rares: 0, other: 0 }, ...more,
 });
 
 export const settings: Settings = {

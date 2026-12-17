@@ -44,5 +44,10 @@ The overlay's page may only call `overlay_ready`, `finish_moving`, `overlay_heig
 
 ## History file
 
-`history.db` is at version 2: each pickup also keeps whether its price was of that hour (`market`) or of another one
-(`older`). Version 1 is converted on the first start, after a copy is made as `history-v1.db`.
+`history.db` is at version 3. Version 2 added to each pickup whether its price was of that hour (`market`) or of another one
+(`older`). Version 3 adds what a map was like (`runs.opened`, JSON, null when its opening was not seen) and the table `costs`: what
+went into the map device and, with `rolling`, the currency used on the map, each with its price. Older files are converted on the
+first start, after a copy is made as `history-v1.db` or `history-v2.db`.
+
+New in 0.3: `cost` on sessions, history rows, runs and the overlay, with `costs` and `opened` on maps and runs, and `costed` (of how
+many maps the cost is known) on history rows.

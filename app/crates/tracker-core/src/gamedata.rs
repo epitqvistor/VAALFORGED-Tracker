@@ -2,6 +2,7 @@
 
 use crate::events::Rarity;
 use crate::rules::{AreaKind, Areas};
+use crate::texts::StatTexts;
 use rusqlite::{Connection, OpenFlags};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -44,6 +45,9 @@ pub struct GameData {
     classes: HashMap<String, String>,
     /// What the Currency Exchange lists.
     traded: HashSet<String>,
+    /// The kinds of quality a chisel gives, by their row: "Pack Size".
+    qualities: HashMap<i64, String>,
+    texts: StatTexts,
 }
 
 impl GameData {
@@ -77,7 +81,14 @@ impl GameData {
             .prepare("select b.Id from CurrencyExchange e join BaseItemTypes b on b._row = e.Item")?
             .query_map([], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
-        Ok(GameData { areas, icons, words, classes, traded })
+        // Only words for a map's modifiers: without them there is still a history.
+        let qualities = pairs(&db, "select _row, Description from AlternateQualityTypes").unwrap_or_default();
+        let blocks = db.prepare("select block from stat_descriptions order by _row").and_then(|mut q| {
+            let rows = q.query_map([], |r| r.get::<_, Option<String>>(0))?;
+            rows.collect::<Result<Vec<_>, _>>()
+        });
+        let texts = StatTexts::read(blocks.unwrap_or_default().into_iter().flatten());
+        Ok(GameData { areas, icons, words, classes, traded, qualities, texts })
     }
 
     pub fn area_name(&self, area: &str) -> Option<&str> {
@@ -125,6 +136,17 @@ impl GameData {
     /// Whether the Currency Exchange trades this at all.
     pub fn traded(&self, base: &str) -> bool {
         self.traded.contains(base)
+    }
+
+    /// What a chisel's quality raises: "Pack Size".
+    pub fn quality(&self, kind: i64) -> Option<&str> {
+        let text = self.qualities.get(&kind)?;
+        Some(text.strip_prefix("Quality (").and_then(|t| t.strip_suffix(')')).unwrap_or(text))
+    }
+
+    /// A modifier as the game words it, a line for each thing it does.
+    pub fn mod_lines(&self, stats: &[(String, i64)]) -> Vec<String> {
+        self.texts.lines(stats)
     }
 
     /// A unique's name by its hash.
@@ -196,7 +218,14 @@ pub(crate) mod fixture {
                  create table ItemVisualIdentity(_row integer, Id text, DDSFile text);
                  insert into ItemVisualIdentity values (5,'x','Art/2DItems/Currency/CurrencyModValues.dds'), (6,'y','Art/2DItems/Belts/Belt3.dds');
                  create table Words(_row integer, Text text, HASH32 integer);
-                 insert into Words values (0,'Headhunter',3900067093);",
+                 insert into Words values (0,'Headhunter',3900067093);
+                 create table AlternateQualityTypes(_row integer, Id text, Description text);
+                 insert into AlternateQualityTypes values (12,'MapPackSizeQuality','Quality (Pack Size)');
+                 create table stat_descriptions(_row integer, block text);
+                 insert into stat_descriptions values
+                   (0,'description\n\t1 map_monsters_life_+%\n\t2\n\t\t1|# \"{0}% more Monster Life\"\n\t\t#|-1 \"{0}% less Monster Life\" negate 1'),
+                   (1,'description\n\t1 map_player_has_level_X_vulnerability\n\t1\n\t\t# \"Players are Cursed with Vulnerability\" reminderstring ReminderTextCurse'),
+                   (2,'description\n\t1 map_item_drop_quantity_+%\n\t1\n\t\t# \"{0}% increased Quantity of Items found in this Area\"');",
             )
             .unwrap();
     }
@@ -270,6 +299,13 @@ mod tests {
     }
 
     #[test]
+    fn words_of_a_map() {
+        let d = data();
+        assert_eq!((d.quality(12), d.quality(99)), (Some("Pack Size"), None));
+        assert_eq!(d.mod_lines(&[("map_monsters_life_+%".into(), 40)]), ["40% more Monster Life"]);
+    }
+
+    #[test]
     fn what_the_exchange_trades() {
         let d = data();
         assert!(d.traded("Metadata/Items/Currency/CurrencyModValues"));
@@ -327,5 +363,9 @@ mod tests {
         assert_eq!(d.category("Metadata/Items/Expedition/ExpeditionLogbook", Rarity::Magic), Category::Map);
         assert!(d.traded("Metadata/Items/Scarabs/ScarabDomination4"));
         assert!(!d.traded("Metadata/Items/Rings/Ring15"));
+        assert_eq!(d.quality(12), Some("Pack Size"));
+        let lines = |stats: &[(&str, i64)]| d.mod_lines(&stats.iter().map(|(id, v)| ((*id).into(), *v)).collect::<Vec<_>>());
+        assert_eq!(lines(&[("map_monsters_life_+%", 40), ("map_item_drop_quantity_+%", 13)]), ["40% more Monster Life"]);
+        assert_eq!(lines(&[("map_projectile_speed_+%", 25)]), ["Projectiles move at 25% increased Speed"]);
     }
 }

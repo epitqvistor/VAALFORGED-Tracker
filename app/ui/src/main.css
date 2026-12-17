@@ -208,8 +208,6 @@ h1, h2 { font-family: var(--display); }
 .more:hover { color: var(--tx); }
 .barcell .track { display: block; height: 3px; margin-top: 2px; }
 .barcell { min-width: 9rem; }
-.up { color: #93b56a; }
-.down { color: #d0694f; }
 .spark { display: inline-block; width: 6rem; height: 1.4rem; vertical-align: middle; }
 .spark path { fill: none; stroke: var(--rimhi); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .two-line { line-height: 1.2; }
@@ -461,6 +459,10 @@ ol, ul { padding: 0; list-style: none; }
   background: #0b0403f5; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px var(--rim), 0 6px 20px #000;
 }
 
+/* ---- What a map was like */
+.mods { display: grid; grid-template-columns: 1fr 1fr; gap: .15rem 2.4rem; padding: 0; margin: 0; list-style: none; color: #a9b8ff; }
+.few td { color: var(--mu); }
+
 /* ---- Less width: less important columns go first, then panes stack */
 @container win (max-width: 1500px) {
   .split.three:not(.alone) .c-cat, .split.three:not(.alone) .c-picks, .split.three:not(.alone) .c-last, .split.right:not(.alone) .c-ses, .split.right:not(.alone) .c-drop, .split.right:not(.alone) .c-done, .split.right:not(.alone) .c-best { display: none; }
@@ -475,6 +477,6 @@ ol, ul { padding: 0; list-style: none; }
   .sum .amount { font-size: 3rem; }
 }
 @container win (max-width: 1060px) {
-  .c-cat, .c-bars, .c-items { display: none; }
+  .c-cat, .c-bars, .c-items, .split.right:not(.alone) .c-roll, .split.right:not(.alone) .c-cost { display: none; }
   .three-up { grid-template-columns: 1fr 1fr; }
 }

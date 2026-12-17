@@ -9,4 +9,5 @@ pub mod reader;
 pub mod rules;
 pub mod stash;
 pub mod store;
+mod texts;
 pub mod views;
