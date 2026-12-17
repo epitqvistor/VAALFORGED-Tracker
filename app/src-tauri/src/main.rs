@@ -10,6 +10,7 @@ mod offers;
 mod overlay;
 mod settings;
 mod shape;
+mod updates;
 
 use desk::Desk;
 use settings::Rect;
@@ -252,6 +253,8 @@ fn main() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Found::default())
         .register_asynchronous_uri_scheme_protocol("art", art_protocol::answer)
         .invoke_handler(tauri::generate_handler![
             commands::ready,
@@ -279,6 +282,8 @@ fn main() {
             commands::reset_overlay,
             commands::overlay_height,
             commands::change_overlay,
+            updates::check_update,
+            updates::install_update,
         ])
         .setup(|app| {
             // Not before a second start of the program has handed over to the first and left.

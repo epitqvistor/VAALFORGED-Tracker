@@ -295,6 +295,8 @@ export interface Settings {
   valuableFrom: number;
   currency: Currency;
   autoStart: boolean;
+  /** Ask GitHub for a newer version when the program starts. */
+  checkUpdates: boolean;
   window: { x: number; y: number; w: number; h: number } | null;
   maximized: boolean;
 }

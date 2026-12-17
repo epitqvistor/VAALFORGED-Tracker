@@ -34,6 +34,8 @@
     "allow-get-prices",
     "allow-get-stash",
     "allow-get-storage",
-    "allow-export-loot"
+    "allow-export-loot",
+    "allow-check-update",
+    "allow-install-update"
   ]
 }

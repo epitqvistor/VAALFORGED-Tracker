@@ -4,6 +4,7 @@ import { count, esc, plural } from "../format";
 import { button, head, part, tabs, toggle } from "../kit";
 import { folderProblem } from "../notices";
 import type { App, Page } from "../page";
+import { updateLine } from "../updates";
 
 const PARTS: [keyof OverlayParts, string][] = [
   ["session", "Session numbers"],
@@ -35,6 +36,7 @@ export function changed(s: Settings, id: string, value: string, checked: boolean
     case "autoStart":
     case "overlayValuableOnly":
     case "kills":
+    case "checkUpdates":
       return { [id]: checked };
     case "feed":
     case "tally":
@@ -64,9 +66,12 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
       const usable = app.state.setup.kind === "ready";
       const problem = folderProblem[check()];
       const expanded = s.overlayMode === "expanded";
+      const u = app.updates.now;
+      const busy = u.kind === "checking" || u.kind === "loading";
       return `${head("Settings", "Changes are saved as you make them.")}<div class="scroll page" data-k="settings"><div class="sets">
         ${part("General", `${line("LocalExile folder", button("folder", "Change folder"), `<span class="path" title="${esc(s.folder ?? "")}">${esc(s.folder ?? "None chosen")}</span>`)}
-          ${problem ? `<p class="bad">${esc(problem)}</p>` : ""}${line("Version", `<span class="soft">${version}</span>`)}`)}
+          ${problem ? `<p class="bad">${esc(problem)}</p>` : ""}${line(`Version ${version}`, "version" in u && u.version && !busy ? button("update-show", "Update") : button("update-check", "Check for updates", "", busy ? " disabled" : ""), updateLine(u))}
+          ${switched("checkUpdates", "Look for updates at start", s.checkUpdates, "Asks GitHub for the newest version. Nothing is installed before you say so.")}`)}
         ${part("Appearance", `<div class="looks">${look("red", "Red", s.theme)}${look("stars", "Stars", s.theme)}</div>
           ${switched("animations", "Animations", s.animations, "Embers, glows and the painting that leans away from the cursor")}`)}
         ${part("Overlay", `${switched("overlay", "Show the overlay in the game", s.overlay, "Needs the game in windowed or borderless mode. Clicks go through it.")}

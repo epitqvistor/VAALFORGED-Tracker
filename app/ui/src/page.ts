@@ -1,4 +1,5 @@
 import type { AppState, Settings } from "./api";
+import type { Updates } from "./updates";
 
 export type PageId = "overview" | "session" | "maps" | "loot" | "stash" | "economy" | "history" | "settings";
 
@@ -6,6 +7,7 @@ export type PageId = "overview" | "session" | "maps" | "loot" | "stash" | "econo
 export interface App {
   state: AppState;
   settings: Settings;
+  updates: Updates;
   call<T>(name: string, args?: Record<string, unknown>): Promise<T>;
   /** Draws the open page again. */
   redraw(): void;

@@ -2,6 +2,7 @@
 import { vi } from "vitest";
 import session from "../../../fixtures/views/session.json";
 import type { AppState, Drop, MapView, SessionView, Settings } from "./api";
+import { Updates } from "./updates";
 import type { App } from "./page";
 
 export const view = session as unknown as SessionView;
@@ -19,7 +20,7 @@ export const map = (id: number, seconds: number, drops: Drop[], more: Partial<Ma
 export const settings: Settings = {
   folder: "D:/LocalExile", theme: "red", animations: true, overlay: true, overlayScale: 1, overlayPos: null, overlayMode: "compact", overlayOpacity: 1,
   overlayParts: { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }, kills: true, killsPos: null, overlayValuableOnly: false, valuableFrom: 20, currency: "auto",
-  autoStart: true, window: null, maximized: false,
+  autoStart: true, checkUpdates: true, window: null, maximized: false,
 };
 
 /** A window around a page: what it asks for is answered from `answers`, and noted in `calls`. */
@@ -33,6 +34,7 @@ export function fakeApp(answers: Record<string, unknown> = {}, state: Partial<Ap
       return answers[name];
     },
     redraw: vi.fn(),
+    updates: new Updates(async () => null as never, () => {}),
     go: vi.fn(async () => {}),
     open: vi.fn(async () => {}),
     change: vi.fn(),

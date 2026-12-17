@@ -103,6 +103,8 @@ pub struct Settings {
     pub currency: Currency,
     /// The first map starts a session by itself.
     pub auto_start: bool,
+    /// Ask GitHub for a newer version when the program starts.
+    pub check_updates: bool,
     /// The main window in screen pixels.
     pub window: Option<Rect>,
     pub maximized: bool,
@@ -126,6 +128,7 @@ impl Default for Settings {
             valuable_from: 20.0,
             currency: Currency::Auto,
             auto_start: true,
+            check_updates: true,
             window: None,
             maximized: false,
         }
@@ -251,6 +254,7 @@ mod tests {
             valuable_from: 75.0,
             currency: Currency::Chaos,
             auto_start: false,
+            check_updates: false,
             window: Some(Rect { x: -1500, y: 20, w: 1292, h: 1004 }),
             maximized: true,
         };
@@ -291,7 +295,7 @@ mod tests {
         assert_eq!((s.overlay_scale, s.overlay_pos, s.maximized), (1.2, Some((0.3, 0.7)), true));
         assert_eq!(s.window, Some(Rect { x: 1, y: 2, w: 1300, h: 1010 }));
         assert_eq!((s.overlay_mode, s.overlay_opacity, s.auto_start), (OverlayMode::Compact, 1.0, true));
-        assert_eq!((s.kills, s.kills_pos, s.overlay_parts.tally), (true, None, true));
+        assert_eq!((s.kills, s.kills_pos, s.overlay_parts.tally, s.check_updates), (true, None, true, true));
     }
 
     #[test]

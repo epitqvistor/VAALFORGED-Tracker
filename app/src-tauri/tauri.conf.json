@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Vaalforged Tracker",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "identifier": "com.vaalytics.vaalforged-tracker",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -15,6 +15,13 @@
       "csp": "default-src 'self'; img-src 'self' http://art.localhost; font-src http://art.localhost; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost",
       "devCsp": null,
       "dangerousDisableAssetCspModification": ["style-src"]
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdERkJGMzlFMzQyRjVGRUQKUldUdFh5ODBudlA3Zlo3dEFqSk1XdG9hYlFtbjlERDNvNGtSTkZzaCszSGpnenNCRGlFV1duM2sK",
+      "endpoints": ["https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
     }
   },
   "bundle": {

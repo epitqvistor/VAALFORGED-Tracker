@@ -18,6 +18,7 @@ import { sessionPage } from "./pages/session";
 import { settingsPage } from "./pages/settings";
 import { stashPage } from "./pages/stash";
 import { startTips } from "./tips";
+import { Updates, updateMessage } from "./updates";
 
 let state: AppState;
 let settings: Settings;
@@ -45,7 +46,10 @@ function ticking(s: SessionView): SessionView {
   return { ...s, seconds: s.seconds + extra, maps };
 }
 
+const updates = new Updates((name) => invoke(name), () => draw());
+
 const app: App = {
+  updates,
   get state() {
     return state.session ? { ...state, session: ticking(state.session) } : state;
   },
@@ -99,6 +103,11 @@ function draw(): void {
 
   const asks = usable ? state.session?.asksAbout : null;
   morph($("#note"), asks ? question(asks.hoursAgo) : usable && state.notice ? notice(state.notice) : "");
+  const message = $<HTMLDialogElement>("#update");
+  // It empties only when it opens again, so that nothing jumps while it goes.
+  if (updates.asking) morph(message, updateMessage(updates.now));
+  if (updates.asking && !message.open) message.showModal();
+  else if (!updates.asking && message.open) message.close();
   settleTip();
 }
 
@@ -166,6 +175,10 @@ const actions: Record<string, (button: HTMLElement) => unknown> = {
   continue: () => invoke("answer_question", { keepGoing: true }),
   separate: () => invoke("answer_question", { keepGoing: false }),
   folder: pickFolder,
+  "update-check": () => updates.check(),
+  "update-show": () => updates.ask(true),
+  "update-later": () => updates.ask(false),
+  update: () => updates.install(),
   "move-overlay": () => invoke("move_overlay"),
   theme: async (b) => {
     const theme = b.dataset.id as Theme;
@@ -221,6 +234,10 @@ document.addEventListener("keydown", (e) => {
     pages[page].escape?.();
   }
 });
+$("#update").addEventListener("cancel", (e) => {
+  e.preventDefault();
+  updates.ask(false);
+});
 document.addEventListener("input", (e) => {
   const control = e.target as HTMLInputElement | HTMLSelectElement;
   if (win.contains(control) && control.dataset.in) void Promise.resolve(pages[page].input?.(control)).catch(complain);
@@ -240,6 +257,7 @@ await listen<boolean>("motion", (e) => {
   move();
   if (seen) refresh();
 });
+await listen<number | null>("update-progress", (e) => updates.progress(e.payload));
 calm.addEventListener("change", move);
 followCursor(shell, $(".scene"));
 move();
@@ -256,3 +274,4 @@ setInterval(() => {
 }, 1000);
 await document.fonts.ready;
 await invoke("ready");
+if (settings.checkUpdates) void updates.check(true);

@@ -25,6 +25,8 @@ const COMMANDS: &[&str] = &[
     "reset_overlay",
     "overlay_height",
     "change_overlay",
+    "check_update",
+    "install_update",
 ];
 
 fn main() {

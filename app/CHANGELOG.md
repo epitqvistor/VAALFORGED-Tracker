@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- The tracker updates itself: a message at the start tells of a newer version, and one click downloads and installs it.
+- Settings: a button that checks for updates, and a switch for looking at the start.
+- Needs version 0.5.0 of the mod, as before.
+
 ## 0.5.3
 
 - The kill counter has a band of its own with the totals, and a monster's portrait for each rarity, from your own game client.

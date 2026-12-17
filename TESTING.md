@@ -43,3 +43,5 @@ Not tried on the development machine either:
 33. [ ] Pick up gold: the line under the overlay goes up by the amount the game shows.
 34. [ ] Settings, "Move overlay": both windows can be dragged, stay after Done and after the program starts again.
 35. [ ] Update from 0.3: the old sessions are all there without kills, and `history-v3.db` lies beside `history.db`.
+36. [ ] When a version after 0.6.0 is out: the message shows at the start, "Update now" installs it, and the tracker starts again
+    with the same sessions and settings. "Later" leaves everything as it is.

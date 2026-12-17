@@ -1,8 +1,8 @@
 # VAALFORGED: Tracker
 
 > [!CAUTION]
-> **Work in progress.** The program and the mod pass their automated tests, but nothing has been checked in the real game
-> yet, and there is no release to download. [TESTING.md](TESTING.md) lists what is still to be tried.
+> **Work in progress.** The program and the mod pass their automated tests, but only a part has been tried in the real game
+> so far. [TESTING.md](TESTING.md) lists what is still to be tried.
 
 Shows what your LocalExile maps earn: time in the map, the value of the loot, what dropped and how many maps you ran.
 Sessions are saved, so you can look back at an evening of mapping later.
@@ -12,7 +12,7 @@ It has two parts:
 - **The mod** (`mods/vaalforged-tracker/`) runs in the LocalExile server and writes down map changes, pickups, kills, gold and what lies in your stash.
 - **The program** (`app/`) is a Windows application that reads those notes. It shows the session in a window and as an
   overlay over the game. It never touches the game's process: it reads the notes, prices, names and pictures from files.
-  For prices the exchange does not have it asks the website poe.ninja.
+  For prices the exchange does not have it asks the website poe.ninja, and for newer versions of itself GitHub.
 
 ## Required mods
 
@@ -41,10 +41,20 @@ You also need:
 1. In Waypoint's **Browse** panel add `https://github.com/epitqvistor/VAALFORGED-Tracker`, install the mod
    **Vaalforged Tracker** and restart LocalExile.
 2. Install and turn on **Live Economy** as well, for the prices.
-3. Run `Vaalforged Tracker_0.5.3_x64-setup.exe`, which for now you have to build yourself (below). It installs for your user only and needs no administrator rights.
+3. Download the installer, `Vaalforged.Tracker_0.6.0_x64-setup.exe`, from the
+   [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
 4. Start the program and choose your LocalExile folder: the one that holds `Client` and `data`.
+
+### Updates
+
+From version 0.6.0 the program updates itself. When it starts it asks GitHub for the newest version; if there is one, a
+message says what changed, and **Update now** downloads it, installs it and starts the tracker again. Your sessions and
+settings stay. The button **Check for updates** and the switch for looking at the start are in **Settings**.
+
+Every update is signed, and the program refuses one that is not. The mod is not updated this way: when a version needs a
+newer mod, its list of changes says so.
 
 ## Use
 
@@ -117,6 +127,9 @@ npm test
 cargo test --workspace
 npm run tauri build
 ```
+
+`npm run release` builds the signed installer and the files of a release in `app/out/<version>`, and prints the command that
+publishes them. It needs the publisher's private key, which is not in this repository.
 
 `cargo run -p tracker-core --example fake_events -- <folder> --live` writes believable events. A debug build reads them
 from `TRACKER_EVENTS_DIR` and keeps its own files in `TRACKER_DATA_DIR`. `TRACKER_GAME_EXE` names a program that stands in
