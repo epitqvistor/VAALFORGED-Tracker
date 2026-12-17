@@ -22,11 +22,17 @@ For a map you open it writes down the modifiers, item quantity, rarity, pack siz
 Items you pick up from the ground, with the amount you really got: an item that did not fit is not counted, and a stack
 that fitted in part counts that part.
 
+Items another mod picks up for you (Currency Aura, a loot pet, an auto-stash) count too. LocalExile has no hook for that,
+so the mod looks at the ground four times a second: an item that left it without your click was taken for you. This only
+works while you are alone in the area; in a party it may have been another player's, so it is not counted. An item taken
+within a quarter of a second of dropping, before the mod saw it, is missed. An exact answer needs a hook for a finished
+pickup in LocalExile (`Requires LocalExile Update`).
+
 Not counted:
 
 - quest items, and items a player dropped;
 - items that never lie on the ground, such as rewards from windows and opened Stacked Decks;
-- items another mod picks up for you, such as a loot pet.
+- items another mod picks up for you while another player is in the area.
 
 Kills are those of your character, minions, totems and traps. In a party each player's kills are their own.
 
@@ -45,7 +51,7 @@ None.
 
 - LocalExile 0.7.3-beta (listed in `compatibleClientVersions`).
 - No client extension needed.
-- The Vaalforged Tracker program, to see anything. Prices come from the Live Economy mod and poe.ninja.
+- The Vaalforged Tracker program, to see anything. Prices come from the Live Economy mod or LE.trade, and poe.ninja.
 
 ## Install
 

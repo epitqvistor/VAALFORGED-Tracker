@@ -87,7 +87,7 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
           ${line("Place", `<span class="row">${button("move-overlay", "Move it")}${button("reset-overlay", "Back to the start", "quiet")}</span>`, "Of the overlay and the kill counter")}`)}
         ${part("Tracking", `${switched("autoStart", "Start a session by itself", s.autoStart, "When you enter a map and none is running")}
           <p class="soft wrap"><b>Counted:</b> items you pick up from the ground in maps, the gold that comes in, and the monsters you and your minions kill. Every unique monster counts as a boss.</p>
-          <p class="soft wrap"><b>Not counted:</b> quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and items picked up by pets.</p>`)}
+          <p class="soft wrap"><b>Not counted:</b> quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and, in a party, what another mod picks up for you.</p>`)}
         ${part("Pricing", `${line("Write values in", tabs("currency", s.currency, [["auto", "Both"], ["chaos", "Chaos"], ["divine", "Divine"]], "Currency"), s.currency === "auto" ? "Divine Orbs from one of them up, Chaos Orbs below" : "")}
           <label class="line"><div><span>Valuable from</span><small>Lit in tables, shown among the valuable drops</small></div><span class="size"><input type="number" min="1" max="1000000" step="5" data-in="valuableFrom" value="${s.valuableFrom}"><output>chaos</output></span></label>
           <p class="soft wrap">Prices come from the Currency Exchange, kept up to date by the Live Economy mod or by LE.trade: use one of the two, not both. What it does not trade, such as uniques, maps and gems, is priced by poe.ninja. Rares have no price.</p>`)}
