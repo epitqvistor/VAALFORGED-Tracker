@@ -13,17 +13,38 @@ It has two parts:
 - **The program** (`app/`) is a Windows application that reads those notes. It shows the session in a window and as an
   overlay over the game. It never touches the game's process: it reads the notes, prices, names and pictures from files.
 
+## Required mods
+
+For the tracker to work fully you need **both** of these, installed and turned on in LocalExile:
+
+| Mod | Author | Where to get it | What it does for the tracker | Without it |
+|---|---|---|---|---|
+| **Vaalforged Tracker** (`vaalforged-tracker`) | Vaalytics | this repository | writes down your maps and pickups | **nothing works**: no maps, no loot, no overlay |
+| **Live Economy** (`liveeconomy`) | JetStream | [LocalExile-Mods](https://github.com/LocalExile/LocalExile-Mods/tree/main/mods/liveeconomy) | keeps the prices up to date | maps, times and items are still tracked, but loot picked up before there were any prices shows **"No price"** for good |
+
+**No other mod is needed**, and neither is the LECE client extender.
+
+Turn Live Economy on **before** you start mapping: an item keeps the price it had when you picked it up. Prices cover what
+the Currency Exchange trades. Uniques, rares and items added by other mods are listed without a price.
+
+Mods that pick items up for you, such as loot pets, work beside the tracker, but what they pick up is not counted.
+
+You also need:
+
+- **LocalExile 0.7.3-beta**, the version the mod is built for;
+- **the tracker program** for Windows, from this repository (see below);
+- **Microsoft Edge WebView2**, which Windows 11 already has; the installer downloads it if it is missing;
+- the game in **windowed or borderless** mode, for the overlay.
+
 ## Install
 
 1. In Waypoint's **Browse** panel add `https://github.com/epitqvistor/VAALFORGED-Tracker`, install the mod
    **Vaalforged Tracker** and restart LocalExile.
-2. Turn on the **Live Economy** mod if you want to see values. Without prices the tracker still counts items.
+2. Install and turn on **Live Economy** as well, for the prices.
 3. Run `Vaalforged Tracker_0.1.1_x64-setup.exe`, which for now you have to build yourself (below). It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
 4. Start the program and choose your LocalExile folder: the one that holds `Client` and `data`.
-
-The overlay needs the game in windowed or borderless mode.
 
 ## Use
 
