@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- The slim band is back; its time and value are smaller, so they stay between the rails.
+
 ## 0.5.1
 
 - The overlay never cuts the name of a drop: the valuable drops have a line each.

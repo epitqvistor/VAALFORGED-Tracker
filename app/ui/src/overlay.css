@@ -1,19 +1,19 @@
 #ov { isolation: isolate; position: absolute; inset: 0; font-size: 17px; text-shadow: 0 1px 3px #000; }
 .ov {
-  position: absolute; left: 20px; right: 20px; top: 8px; height: 74px; isolation: isolate;
-  display: grid; grid-template-columns: 1fr 84px 1fr; gap: 18px; align-items: center;
+  position: absolute; left: 20px; right: 20px; top: 4px; height: 74px; isolation: isolate;
+  display: grid; grid-template-columns: 1fr 74px 1fr; gap: 18px; align-items: center;
 }
-/* The picture has room around its rails, so it is drawn larger: between them are 54 px for the text. Only the medallion reaches over them. */
-.ov::before { content: ""; position: absolute; inset: -19px -6px; z-index: -1; background: var(--plate) center / 100% 100%; }
-.ov .t, .ov .v { font: 27px/1 Fontin, "Palatino Linotype", serif; font-variant-numeric: tabular-nums; }
+/* Between the rails are 39 px for the text. Only the medallion reaches over them. */
+.ov::before { content: ""; position: absolute; inset: -4px -6px; z-index: -1; background: var(--plate) center / 100% 100%; }
+.ov .t, .ov .v { font: 23px/1 Fontin, "Palatino Linotype", serif; font-variant-numeric: tabular-nums; }
 .ov .t { text-align: right; }
-.ov small { display: block; margin-top: 1px; font-size: 14px; line-height: 1.15; white-space: nowrap; color: #d8cabd; }
-.ov .t .count { font-size: 24px; }
-.ov .sum { display: flex; gap: 6px; align-items: center; height: 27px; color: var(--val); }
-.ov .v img { width: 27px; }
+.ov small { display: block; margin-top: 0; font-size: 13px; line-height: 1.05; white-space: nowrap; color: #d8cabd; }
+.ov .t .count { font-size: 22px; }
+.ov .sum { display: flex; gap: 6px; align-items: center; height: 23px; color: var(--val); }
+.ov .v img { width: 23px; }
 .med {
-  position: relative; display: grid; place-items: center; overflow: hidden; width: 84px; height: 84px; margin: -5px 0; border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, var(--mid), #000 78%); box-shadow: 0 4px 14px #000;
+  position: relative; display: grid; place-items: center; overflow: hidden; width: 74px; height: 74px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, var(--mid), #000 78%); box-shadow: 0 6px 16px #000;
 }
 .med::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
@@ -25,7 +25,7 @@
 
 /* The panel of the expanded mode hangs under the band like a cloth: no box around it, only the rules between its rows. */
 .panel {
-  position: absolute; left: 44px; right: 44px; top: 73px; z-index: -1; padding: 12px 44px 6px;
+  position: absolute; left: 44px; right: 44px; top: 76px; z-index: -1; padding: 12px 44px 6px;
   /* The text stays off the fading edges. */
   background: linear-gradient(90deg, transparent, rgba(8, 3, 3, .86) 34px calc(100% - 34px), transparent);
 }
