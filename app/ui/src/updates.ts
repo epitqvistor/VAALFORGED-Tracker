@@ -39,6 +39,11 @@ export class Updates {
     }
   }
 
+  /** The quiet check; not once there is something the player knows of already. */
+  async look(): Promise<void> {
+    if (!("version" in this.now)) await this.check(true);
+  }
+
   /** When it works the program ends here and the new version starts. */
   async install(): Promise<void> {
     const { now } = this;

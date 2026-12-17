@@ -33,6 +33,19 @@ test("a failed check is told only to a player who asked", async () => {
   expect([u.asking, updateLine(u.now)]).toEqual([false, "GitHub could not be reached."]);
 });
 
+test("the hourly look finds a later version, and leaves one alone that was put off", async () => {
+  const answers = [null, news];
+  const call = vi.fn(async () => answers.shift());
+  const u = make(call);
+  await u.look();
+  expect(u.asking).toBe(false);
+  await u.look();
+  expect(u.asking).toBe(true);
+  u.ask(false);
+  await u.look();
+  expect([u.asking, call.mock.calls.length]).toEqual([false, 2]);
+});
+
 test("the download shows how far it is, cannot be put away, and can be tried again", async () => {
   let fail!: (e: string) => void;
   const calls: string[] = [];

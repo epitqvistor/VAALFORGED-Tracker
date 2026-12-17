@@ -1,4 +1,4 @@
-/* Colours, type and the forged frame. The crest sizes here are repeated in src-tauri/src/shape.rs. */
+/* Colours, type and the forged frame. The pictures of a look are set by themes.ts. The crest sizes here are repeated in src-tauri/src/shape.rs. */
 @font-face { font-family: Fontin; src: url(http://art.localhost/font/regular); }
 @font-face { font-family: FontinSC; src: url(http://art.localhost/font/smallcaps); }
 
@@ -9,22 +9,26 @@
   --glow: 255, 84, 32; --rim: #8d5135; --rimhi: #e6a565; --blood: 122, 20, 14;
   --f: 1; --rule: color-mix(in srgb, var(--rim) 34%, transparent); --display: FontinSC, Fontin, "Palatino Linotype", serif;
   --s0: #cc8f1a; --s1: #a82a2a; --s2: #3f86c4; --s3: #4fae8c;
-  --painting: url(http://art.localhost/painting/red);
-  --corner-tl: url(http://art.localhost/ui/red/corner-tl); --corner-tr: url(http://art.localhost/ui/red/corner-tr);
-  --side-l: url(http://art.localhost/ui/red/side-l); --side-r: url(http://art.localhost/ui/red/side-r);
-  --rail: url(http://art.localhost/ui/red/top); --jewel: url(http://art.localhost/ui/red/jewel);
-  --crest-t: url(http://art.localhost/ui/red/crest-top); --crest-b: url(http://art.localhost/ui/red/crest-bottom);
-  --plate: url(http://art.localhost/ui/red/plate);
 }
 :root.stars {
   --bg: #06080a; --mid: #10171b; --tx: #ece6d4; --mu: #9aa3a0; --val: #f2cd7c;
   --glow: 120, 180, 230; --rim: #6d5a33; --rimhi: #d9b971; --blood: 46, 74, 92;
-  --painting: url(http://art.localhost/painting/stars);
-  --corner-tl: url(http://art.localhost/ui/stars/corner-tl); --corner-tr: url(http://art.localhost/ui/stars/corner-tr);
-  --side-l: url(http://art.localhost/ui/stars/side-l); --side-r: url(http://art.localhost/ui/stars/side-r);
-  --rail: url(http://art.localhost/ui/stars/top); --jewel: url(http://art.localhost/ui/stars/jewel);
-  --crest-t: url(http://art.localhost/ui/stars/crest-top); --crest-b: url(http://art.localhost/ui/stars/crest-bottom);
-  --plate: url(http://art.localhost/ui/stars/plate);
+}
+:root.abyss {
+  --bg: #040803; --mid: #0d1c08; --tx: #eaf0d8; --mu: #a0b08f; --val: #c8e66a;
+  --glow: 120, 230, 50; --rim: #56703a; --rimhi: #a9d263; --blood: 38, 84, 20;
+}
+:root.breach {
+  --bg: #070409; --mid: #190c22; --tx: #eee2f2; --mu: #a993b5; --val: #e0a8ff;
+  --glow: 170, 70, 255; --rim: #6d4a82; --rimhi: #bd86de; --blood: 74, 24, 104;
+}
+:root.maven {
+  --bg: #04060c; --mid: #0d1528; --tx: #f2e9d6; --mu: #9aa2b6; --val: #f5cf78;
+  --glow: 80, 140, 255; --rim: #7a6334; --rimhi: #e2bd6d; --blood: 30, 52, 110;
+}
+:root.delirium {
+  --bg: #070809; --mid: #181a1e; --tx: #eef0f3; --mu: #a3a8b1; --val: #dfe5f4;
+  --glow: 190, 200, 225; --rim: #5f656f; --rimhi: #b9c0cd; --blood: 70, 76, 90;
 }
 
 /* Type grows with the window, the page does not: wider windows show more. */

@@ -264,7 +264,7 @@ export interface StashRow {
   worth: Worth;
 }
 
-export type Theme = "red" | "stars";
+export type Theme = "red" | "stars" | "abyss" | "breach" | "maven" | "delirium";
 export type OverlayMode = "compact" | "expanded";
 export type Currency = "auto" | "chaos" | "divine";
 export interface OverlayParts {

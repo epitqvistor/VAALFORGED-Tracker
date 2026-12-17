@@ -24,11 +24,7 @@ pub struct Crests {
 
 impl Crests {
     pub fn load(art: &ArtCache, theme: Theme) -> Option<Crests> {
-        let name = match theme {
-            Theme::Red => "red",
-            Theme::Stars => "stars",
-        };
-        let piece = |p: &str| art.outline(&format!("ui/{name}/{p}"));
+        let piece = |p: &str| art.outline(&format!("ui/{}/{p}", theme.name()));
         Some(Crests { top: piece("crest-top")?, bottom: piece("crest-bottom")? })
     }
 }

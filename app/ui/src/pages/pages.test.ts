@@ -76,6 +76,21 @@ test("without a running session the overview shows the last one and says so", as
   expect(document.querySelector('[data-do="start"]')).not.toBeNull();
 });
 
+test("a reset asks first, and then nothing is left", async () => {
+  const f = fakeApp(answers, { lastSaved: rows[0]! });
+  const p = await open(overviewPage(f.app));
+  const asked = () => f.calls.filter(([name]) => name === "reset_statistics").length;
+  await click(p, '[data-do="reset"]');
+  expect(document.querySelector(".ask")!.textContent).toMatch(/^Reset all statistics\?/);
+  await click(p, '[data-do="keep"]');
+  expect([document.querySelector(".ask"), asked()]).toEqual([null, 0]);
+  await click(p, '[data-do="reset"]');
+  f.app.state.lastSaved = null;
+  await click(p, '[data-do="reset-now"]');
+  expect(asked()).toBe(1);
+  expect(document.querySelector(".empty h2")!.textContent).toBe("The ledger is empty");
+});
+
 test("a session without a map yet speaks of the last one, not of zeros", async () => {
   await open(overviewPage(fakeApp(answers, { session: { ...view, running: true, maps: [] } }).app));
   expect(document.querySelector(".strip")).toBeNull();

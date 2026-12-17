@@ -129,6 +129,13 @@ pub fn delete_session(app: AppHandle, shared: State<Shared>, id: i64) -> Answer<
 }
 
 #[tauri::command(async)]
+pub fn reset_statistics(app: AppHandle, shared: State<Shared>) -> Answer<()> {
+    shared.desk().act(|e| e.reset(crate::now()))?;
+    crate::publish(&app);
+    Ok(())
+}
+
+#[tauri::command(async)]
 pub fn get_settings(shared: State<Shared>) -> Settings {
     shared.desk().settings.clone()
 }

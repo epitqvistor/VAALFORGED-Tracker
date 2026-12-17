@@ -7,6 +7,7 @@ import { $, morph, watchMissingPictures } from "./dom";
 import { setCurrency } from "./format";
 import { flash, type Look, overlayHtml } from "./overlay-view";
 import "./overlay.css";
+import { wear } from "./themes";
 
 interface Page extends Look {
   view: OverlayView | null;
@@ -47,7 +48,7 @@ await listen<Page>("overlay", ({ payload }) => {
   received = performance.now();
   setCurrency(page.currency);
   const html = document.documentElement;
-  html.classList.toggle("stars", page.theme === "stars");
+  wear(page.theme);
   html.classList.toggle("still", !page.animations);
   html.classList.toggle("moving", page.moving);
   root.style.opacity = String(page.moving ? 1 : page.opacity);

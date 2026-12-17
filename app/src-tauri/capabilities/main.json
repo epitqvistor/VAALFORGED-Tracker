@@ -35,6 +35,7 @@
     "allow-get-stash",
     "allow-get-storage",
     "allow-export-loot",
+    "allow-reset-statistics",
     "allow-check-update",
     "allow-install-update"
   ]

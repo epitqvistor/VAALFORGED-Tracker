@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { AppState, FolderCheck, MapView, SessionView, Settings, Theme } from "./api";
 import "./base.css";
-import { $, morph, preload, watchMissingPictures } from "./dom";
+import { $, morph, watchMissingPictures } from "./dom";
 import { clock, setCurrency } from "./format";
 import { setUpFrame, windowActions, windowButtons } from "./frame";
 import "./main.css";
@@ -17,6 +17,7 @@ import { overviewPage } from "./pages/overview";
 import { sessionPage } from "./pages/session";
 import { settingsPage } from "./pages/settings";
 import { stashPage } from "./pages/stash";
+import { preload, wear } from "./themes";
 import { startTips } from "./tips";
 import { Updates, updateMessage } from "./updates";
 
@@ -149,7 +150,7 @@ async function turnTo(next: PageId): Promise<void> {
 
 async function setTheme(theme: Theme): Promise<void> {
   await preload(theme);
-  document.documentElement.classList.toggle("stars", theme === "stars");
+  wear(theme);
 }
 
 async function pickFolder(): Promise<void> {
@@ -274,4 +275,7 @@ setInterval(() => {
 }, 1000);
 await document.fonts.ready;
 await invoke("ready");
-if (settings.checkUpdates) void updates.check(true);
+// Again every hour: a version that comes out meanwhile, or that GitHub did not tell of yet, must not wait for the next start.
+const look = () => void (settings.checkUpdates && updates.look());
+look();
+setInterval(look, 3_600_000);

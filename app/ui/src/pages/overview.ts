@@ -11,6 +11,8 @@ export function overviewPage(app: App): Page {
   let saved: HistoryRow[] = [];
   /** The last saved session, shown while none is running. */
   let last: SessionView | null = null;
+  /** The question whether to reset is open. */
+  let asking = false;
   return {
     async load() {
       saved = await app.call<HistoryRow[]>("get_history");
@@ -33,9 +35,21 @@ export function overviewPage(app: App): Page {
         const last = before && before.chaos !== null ? ` Your last session made ${money(before.chaos, before.divine)} in ${plural(before.maps, "map")}.` : "";
         return empty("Waiting for a map", `${startedText(s.started)}. Enter a map and its loot shows up here.${last}`, before ? button("open", "See the last one", "", ` data-k="${before.id}"`) : "");
       }
-      return hero(s) + strip(stats(numbersOf(s))) + body(s, saved, app.settings.valuableFrom);
+      return hero(s, asking) + strip(stats(numbersOf(s))) + body(s, saved, app.settings.valuableFrom);
     },
-    act(what, b) {
+    async act(what, b) {
+      if (what === "reset" || what === "keep") {
+        asking = what === "reset";
+        app.redraw();
+        return true;
+      }
+      if (what === "reset-now") {
+        asking = false;
+        await app.call("reset_statistics");
+        await this.load!();
+        app.redraw();
+        return true;
+      }
       if (what !== "map") return false;
       // A saved one is looked through in the history.
       if (!app.state.session) return last && app.open(last.id);
@@ -44,7 +58,7 @@ export function overviewPage(app: App): Page {
   };
 }
 
-function hero(s: SessionView): string {
+function hero(s: SessionView, asking: boolean): string {
   const live = s.maps.find((m) => m.live);
   const state = !s.running
     ? `<p class="state">Last session, ${esc(s.name ?? title(s).toLowerCase())}</p>`
@@ -52,7 +66,10 @@ function hero(s: SessionView): string {
   const best = s.best?.chaos
     ? `<div class="best-drop" data-k="best"><div class="halo">${icon(s.best)}</div><p><span>Best drop</span><b>${esc(s.best.name)}</b><i>${money(s.best.chaos / s.best.count, s.divine)}</i></p></div>`
     : "";
-  const actions = s.running ? button("session", "Open session", "forged") : `${button("start", "Start session", "forged")}${button("open", "Look through it", "", ` data-k="${s.id}"`)}`;
+  const reset = button("reset", "Reset");
+  const actions = asking
+    ? `<span class="ask">Reset all statistics? Every session, map and drop goes back to zero.</span>${button("reset-now", "Reset all", "forged")}${button("keep", "Keep")}`
+    : s.running ? button("session", "Open session", "forged") + reset : `${button("start", "Start session", "forged")}${button("open", "Look through it", "", ` data-k="${s.id}"`)}${reset}`;
   return `<header class="hero" data-k="hero"><div>${state}<h1 class="sum">${amount(s.chaos, s.divine)}</h1><div class="row">${actions}</div></div>${best}</header>`;
 }
 

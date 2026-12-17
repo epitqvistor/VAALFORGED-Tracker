@@ -5,6 +5,7 @@ import { button, head, part, tabs, toggle } from "../kit";
 import { folderProblem } from "../notices";
 import type { App, Page } from "../page";
 import { updateLine } from "../updates";
+import { THEMES } from "../themes";
 
 const PARTS: [keyof OverlayParts, string][] = [
   ["session", "Session numbers"],
@@ -13,8 +14,8 @@ const PARTS: [keyof OverlayParts, string][] = [
   ["drops", "Last valuable drops"],
 ];
 
-const look = (id: Theme, label: string, now: Theme) =>
-  `<button class="look ${id}" data-do="theme" data-id="${id}" aria-pressed="${id === now}"><i></i>${label}</button>`;
+const look = (id: Theme, now: Theme) =>
+  `<button class="look ${id}" data-do="theme" data-id="${id}" aria-pressed="${id === now}"><i></i>${THEMES[id].label}</button>`;
 
 const line = (label: string, control: string, hint = "") =>
   `<div class="line"><div><span>${label}</span>${hint ? `<small>${hint}</small>` : ""}</div>${control}</div>`;
@@ -72,7 +73,7 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
         ${part("General", `${line("LocalExile folder", button("folder", "Change folder"), `<span class="path" title="${esc(s.folder ?? "")}">${esc(s.folder ?? "None chosen")}</span>`)}
           ${problem ? `<p class="bad">${esc(problem)}</p>` : ""}${line(`Version ${version}`, "version" in u && u.version && !busy ? button("update-show", "Update") : button("update-check", "Check for updates", "", busy ? " disabled" : ""), updateLine(u))}
           ${switched("checkUpdates", "Look for updates at start", s.checkUpdates, "Asks GitHub for the newest version. Nothing is installed before you say so.")}`)}
-        ${part("Appearance", `<div class="looks">${look("red", "Red", s.theme)}${look("stars", "Stars", s.theme)}</div>
+        ${part("Appearance", `<div class="looks">${(Object.keys(THEMES) as Theme[]).map((id) => look(id, s.theme)).join("")}</div>
           ${switched("animations", "Animations", s.animations, "Embers, glows and the painting that leans away from the cursor")}`)}
         ${part("Overlay", `${switched("overlay", "Show the overlay in the game", s.overlay, "Needs the game in windowed or borderless mode. Clicks go through it.")}
           ${line("Mode", tabs("overlay-mode", s.overlayMode, [["compact", "Compact"], ["expanded", "Expanded"]], "Overlay mode"), expanded ? "The map and its loot, with a panel for the session under it" : "The map's time and value, with the session in small")}

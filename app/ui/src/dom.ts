@@ -63,18 +63,6 @@ const missing = new Set<string>();
 /** The window keeps pictures for a day; the version in the address makes it ask again after an update. */
 export const artUrl = (key: string) => `http://art.localhost/${encodeURI(key)}?${version}`;
 
-/** Waits until the window's own pictures are there, so it never shows half a frame; gives up after a few seconds. */
-export async function preload(theme: string): Promise<void> {
-  const ui = ["corner-tl", "corner-tr", "side-l", "side-r", "top", "jewel", "crest-top", "crest-bottom", "plate"];
-  const keys = [`painting/${theme}`, ...ui.map((piece) => `ui/${theme}/${piece}`)];
-  const loads = keys.map((key) => {
-    const img = new Image();
-    img.src = `http://art.localhost/${key}`; // the very address base.css uses
-    return img.decode().catch(() => {});
-  });
-  await Promise.race([Promise.all(loads), new Promise((done) => setTimeout(done, 8000))]);
-}
-
 /** An item's picture; its name stands in when there is none. */
 export function icon(item: { icon: string | null; name: string }, width?: number): string {
   const name = esc(item.name);

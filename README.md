@@ -41,7 +41,7 @@ You also need:
 1. In Waypoint's **Browse** panel add `https://github.com/epitqvistor/VAALFORGED-Tracker`, install the mod
    **Vaalforged Tracker** and restart LocalExile.
 2. Install and turn on **Live Economy** as well, for the prices.
-3. Download the installer, `Vaalforged.Tracker_0.6.1_x64-setup.exe`, from the
+3. Download the installer, `Vaalforged.Tracker_0.6.2_x64-setup.exe`, from the
    [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
@@ -61,6 +61,9 @@ newer mod, its list of changes says so.
 A session starts by itself when you open a map, and ends when you press **End session**. After a break of 8 hours a new
 one starts, and the tracker asks whether you would rather continue the old one. Going to the hideout pauses the map's time.
 
+**Reset** on the Overview page sets every statistic back to zero, after a question. The old history stays in the data folder as
+`history-before-reset-….db`.
+
 | Page | What it is for |
 |---|---|
 | **Overview** | the running session at a glance, or the last one: value, time, best drop, latest valuable drops, value per hour from session to session |
@@ -70,7 +73,7 @@ one starts, and the tracker asks whether you would rather continue the old one. 
 | **Stash** | every tab of your stash with its value, and what each thing in it is worth now |
 | **Economy** | what your loot is worth and how sure that is, what went into your maps, and how prices moved |
 | **History** | saved sessions: search, sort, rename, delete, and compare two to four of them |
-| **Settings** | theme, overlay, currency, what counts as valuable, export to CSV, where your data lies |
+| **Settings** | look (Red, Stars, Abyss, Breach, Maven, Delirium), overlay, currency, what counts as valuable, export to CSV, where your data lies |
 
 **The stash** is read while you have it open in the game, so open it once and the page fills a moment later. It shows what was
 there when you last had it open, at the prices of now. Guild and merchant tabs are left out. This needs version 0.2.0 of the mod.

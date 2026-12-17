@@ -170,6 +170,26 @@ impl Engine {
         Ok(self.store.delete(id)?)
     }
 
+    /// Forgets every session. A copy of the history stays beside it, and a running session starts over.
+    pub fn reset(&mut self, now: i64) -> Result<(), EngineError> {
+        self.poll()?;
+        if self.store.is_empty()? {
+            return Ok(());
+        }
+        self.store.copy_beside(&format!("history-before-reset-{now}.db"))?;
+        let mut rules = self.rules.clone();
+        let ran = rules.running().is_some();
+        rules.end_session(now);
+        let begun = if ran { rules.start_session(now) } else { Vec::new() };
+        let tx = self.store.write()?;
+        tx.all_deleted()?;
+        save(&tx, begun, &self.prices, &self.data, &mut Vec::new())?;
+        tx.set_state("rules", &rules)?;
+        tx.commit()?;
+        self.rules = rules;
+        Ok(())
+    }
+
     /// With `by_hand` a map starts no session by itself.
     pub fn start_by_hand(&mut self, by_hand: bool) {
         self.rules.manual = by_hand;

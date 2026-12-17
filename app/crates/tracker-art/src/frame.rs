@@ -12,19 +12,51 @@ pub enum Theme {
     #[default]
     Red,
     Stars,
+    Abyss,
+    Breach,
+    Maven,
+    Delirium,
 }
 
-/// Turns the frame's blue crystals into embers for Red; bronze and steel stay. Stars keeps the picture as it is.
-pub fn recolour(img: &mut RgbaImage, theme: Theme) {
-    if theme == Theme::Stars {
-        return;
+impl Theme {
+    pub const ALL: [Theme; 6] = [Theme::Red, Theme::Stars, Theme::Abyss, Theme::Breach, Theme::Maven, Theme::Delirium];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Theme::Red => "red",
+            Theme::Stars => "stars",
+            Theme::Abyss => "abyss",
+            Theme::Breach => "breach",
+            Theme::Maven => "maven",
+            Theme::Delirium => "delirium",
+        }
     }
+
+    pub fn named(name: &str) -> Option<Theme> {
+        Theme::ALL.into_iter().find(|t| t.name() == name)
+    }
+}
+
+/// Gives the frame's blue crystals the colour of the theme; bronze and steel stay. Stars keeps the picture as it is.
+pub fn recolour(img: &mut RgbaImage, theme: Theme) {
+    // How much of the crystal's light each colour takes.
+    let lit = match theme {
+        Theme::Red => None,
+        Theme::Stars => return,
+        Theme::Abyss => Some([0.54, 1.2, 0.22]),
+        Theme::Breach => Some([0.86, 0.34, 1.2]),
+        Theme::Maven => Some([0.42, 0.72, 1.2]),
+        Theme::Delirium => Some([0.98, 1.03, 1.14]),
+    };
     for p in img.pixels_mut() {
         let [r, g, b] = [p.0[0], p.0[1], p.0[2]].map(|c| f32::from(c) / 255.0);
         let blue = ((b - r - 0.05) * 5.0).clamp(0.0, 1.0);
-        let warm = [0.6 * g + 0.42 * b, 0.85 * g - 0.14 * b, 0.35 * r + 0.1 * g - 0.08 * b];
+        let new = match lit {
+            None => [0.6 * g + 0.42 * b, 0.85 * g - 0.14 * b, 0.35 * r + 0.1 * g - 0.08 * b],
+            Some(lit) => lit.map(|k| k * (0.2 * r + 0.5 * g + 0.45 * b)),
+        };
         for (i, old) in [r, g, b].into_iter().enumerate() {
-            p.0[i] = byte(old + (warm[i].clamp(0.0, 1.0) - old) * blue);
+            p.0[i] = byte(old + (new[i].clamp(0.0, 1.0) - old) * blue);
         }
     }
 }
@@ -47,7 +79,10 @@ pub(crate) fn piece(game: &Bundles, sprites: &SpriteList, theme: Theme, name: &s
         let mut img = trim(&imageops::crop_imm(&whole, 0, from, whole.width(), rows).to_image());
         let tint = match theme {
             Theme::Red => [1.0, 0.72, 0.55],
-            Theme::Stars => [0.95, 0.92, 0.85],
+            Theme::Stars | Theme::Maven => [0.95, 0.92, 0.85],
+            Theme::Abyss => [0.74, 0.86, 0.5],
+            Theme::Breach => [0.86, 0.68, 0.98],
+            Theme::Delirium => [0.8, 0.88, 1.1],
         };
         for p in img.pixels_mut() {
             for (c, k) in p.0.iter_mut().zip(tint) {
@@ -67,7 +102,10 @@ pub(crate) fn piece(game: &Bundles, sprites: &SpriteList, theme: Theme, name: &s
         "crest-bottom" => crest(100, 56),
         "plate" => sprite(match theme {
             Theme::Red => "AtlasScreen/4k/AtlasMapBackingHeaderSirus",
-            Theme::Stars => "AtlasScreen/4k/AtlasMapBackingHeaderMaven",
+            Theme::Stars | Theme::Maven => "AtlasScreen/4k/AtlasMapBackingHeaderMaven",
+            Theme::Abyss => "AtlasScreen/4k/AtlasMapBackingHeaderAbyss",
+            Theme::Breach => "AtlasScreen/4k/AtlasMapBackingHeaderBreachlord",
+            Theme::Delirium => "AtlasScreen/4k/AtlasMapBackingHeaderSimulacrum",
         }),
         _ => None,
     }
@@ -91,14 +129,27 @@ pub(crate) fn monster(game: &Bundles, sprites: &SpriteList, name: &str) -> Optio
 
 /// The loading screen behind everything, without the panel in its lower part.
 pub(crate) fn painting(game: &Bundles, theme: Theme) -> Option<RgbaImage> {
-    let name = match theme {
-        Theme::Red => "Maps",
-        Theme::Stars => "ShaperMaps",
+    // The picture, and how much light it needs to sit beside the others.
+    let (name, light) = match theme {
+        Theme::Red => ("Maps", 1.0),
+        Theme::Stars => ("ShaperMaps", 1.0),
+        Theme::Abyss => ("AbyssBoss", 1.0),
+        Theme::Breach => ("BreachSkyHive", 1.75),
+        Theme::Maven => ("Maven", 1.0),
+        Theme::Delirium => ("Delirium", 0.7),
     };
     let whole = picture(game, &format!("Art/Textures/Interface/LoadingImages/{name}.dds"))?;
     let top = imageops::crop_imm(&whole, 0, 0, whole.width(), whole.height() * 7 / 10).to_image();
     let height = (f64::from(top.height()) * 1800.0 / f64::from(top.width())).round() as u32;
-    Some(imageops::resize(&top, 1800, height, imageops::FilterType::Lanczos3))
+    let mut img = imageops::resize(&top, 1800, height, imageops::FilterType::Lanczos3);
+    if light != 1.0 {
+        for p in img.pixels_mut() {
+            for c in &mut p.0[..3] {
+                *c = byte(f32::from(*c) / 255.0 * light);
+            }
+        }
+    }
+    Some(img)
 }
 
 pub(crate) fn picture(game: &Bundles, path: &str) -> Option<RgbaImage> {
@@ -167,6 +218,23 @@ mod tests {
         let [r, g, b, a] = one([60, 120, 255, 90], Theme::Red);
         assert!(r > g && g > b, "{r} {g} {b}");
         assert_eq!(a, 90);
+    }
+
+    #[test]
+    fn every_theme_has_a_crystal_of_its_own() {
+        let lit = |theme| one([60, 120, 255, 255], theme);
+        let [r, g, b, _] = lit(Theme::Abyss);
+        assert!(g > r && r > b, "green: {r} {g} {b}");
+        let [r, g, b, _] = lit(Theme::Breach);
+        assert!(b > r && r > g, "violet: {r} {g} {b}");
+        let [r, g, b, _] = lit(Theme::Delirium);
+        assert!(b - r < 40 && b >= g && g >= r, "silver: {r} {g} {b}");
+        for theme in Theme::ALL {
+            assert_eq!(one([150, 110, 60, 200], theme), [150, 110, 60, 200], "bronze stays in {theme:?}");
+            assert_eq!(Theme::named(theme.name()), Some(theme));
+            assert_eq!(format!("{theme:?}").to_lowercase(), theme.name(), "the name in the settings");
+        }
+        assert_eq!(Theme::named("nope"), None);
     }
 
     #[test]

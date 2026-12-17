@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.2
+
+- Overview: **Reset** sets all statistics back to zero, after a question. A copy of the old history stays in the data folder.
+- Four new looks under Settings, Appearance: **Abyss**, **Breach**, **Maven** and **Delirium**. The overlay and the kill counter wear them too.
+- The tracker looks for updates every hour while it runs, not only at the start.
+- Needs version 0.5.0 of the mod, as before.
+
 ## 0.6.1
 
 - Uniques show their own picture instead of the one of their base type.

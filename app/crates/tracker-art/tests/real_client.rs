@@ -35,7 +35,7 @@ fn every_piece_of_the_window_exists() {
     for (name, size) in [("normal", 72), ("magic", 72), ("rare", 76), ("boss", 76), ("skull", 78)] {
         expect.push((format!("monster/{name}"), Some((size, size))));
     }
-    for theme in ["red", "stars"] {
+    for theme in tracker_art::Theme::ALL.map(tracker_art::Theme::name) {
         expect.push((format!("painting/{theme}"), Some((1800, 709))));
         for (piece, size) in [
             ("corner-tl", (550, 550)),

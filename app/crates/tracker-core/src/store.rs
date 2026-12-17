@@ -127,8 +127,16 @@ const fn word(priced: Priced) -> &'static str {
     }
 }
 
-/// Gives every opening its own name for what it writes.
-static OPENED: AtomicU32 = AtomicU32::new(0);
+/// Gives every copy its own name while it is written.
+static COPIES: AtomicU32 = AtomicU32::new(0);
+
+/// The whole history in another file, which has its name only once it is whole.
+fn copy(db: &Connection, to: &Path) -> Result<(), EngineError> {
+    let draft = to.with_extension(format!("{}-{}.tmp", std::process::id(), COPIES.fetch_add(1, Relaxed)));
+    let _ = std::fs::remove_file(&draft);
+    db.execute("vacuum into ?1", [draft.to_string_lossy()])?;
+    Ok(std::fs::rename(&draft, to)?)
+}
 
 impl Store {
     pub fn open(path: &Path) -> Result<Store, EngineError> {
@@ -138,13 +146,8 @@ impl Store {
         let version = |db: &Connection| db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0));
         let old = version(&db)?;
         if (1..VERSION).contains(&old) {
-            // The old history stays beside it, for going back to the older program. Under its name only once it is whole.
-            let copy = path.with_file_name(format!("history-v{old}.db"));
-            let draft =
-                path.with_file_name(format!("history-v{old}.{}-{}.tmp", std::process::id(), OPENED.fetch_add(1, Relaxed)));
-            let _ = std::fs::remove_file(&draft);
-            db.execute("vacuum into ?1", [draft.to_string_lossy()])?;
-            std::fs::rename(&draft, &copy)?;
+            // The old history stays beside it, for going back to the older program.
+            copy(&db, &path.with_file_name(format!("history-v{old}.db")))?;
         }
         // Another start of the program may be at it, too: the first one does it.
         let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -182,6 +185,15 @@ impl Store {
 
     pub fn delete(&self, id: SessionId) -> rusqlite::Result<()> {
         self.0.execute("delete from sessions where id = ?1", [id]).map(drop)
+    }
+
+    pub fn is_empty(&self) -> rusqlite::Result<bool> {
+        self.0.query_row("select not exists (select 1 from sessions)", [], |r| r.get(0))
+    }
+
+    /// Copies the history into the same folder.
+    pub fn copy_beside(&self, name: &str) -> Result<(), EngineError> {
+        copy(&self.0, &Path::new(self.0.path().unwrap_or_default()).with_file_name(name))
     }
 
     pub fn session(&self, id: SessionId) -> rusqlite::Result<Option<SessionRow>> {
@@ -330,6 +342,10 @@ impl Writer<'_> {
 
     pub fn session_deleted(&self, id: SessionId) -> rusqlite::Result<()> {
         self.run("delete from sessions where id = ?1", [id])
+    }
+
+    pub fn all_deleted(&self) -> rusqlite::Result<()> {
+        self.0.execute("delete from sessions", []).map(drop)
     }
 
     pub fn sessions_joined(&self, from: SessionId, into: SessionId) -> rusqlite::Result<()> {

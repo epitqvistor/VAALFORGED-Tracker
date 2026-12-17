@@ -3,6 +3,10 @@
 /* ---- The painting: a band behind each page's head, whole only where there is nothing to read. */
 #shell { --hx: 21rem; --hy: 8.4rem; --aw: 62rem; --ah: 24.4rem; --ax: .51; --ay: .45; --glowsize: 15rem; --paint: .55; --cut: .6; }
 .stars #shell { --ax: .24; --ay: .63; --cut: .85; }
+.abyss #shell { --ax: .5; --ay: .42; }
+.breach #shell { --ax: .5; --ay: .45; }
+.maven #shell { --ax: .5; --ay: .36; }
+.delirium #shell { --ax: .5; --ay: .45; }
 #shell[data-page="overview"] { --paint: 1; --cut: .92; --hx: 20rem; --hy: 9.2rem; --glowsize: 30rem; }
 #shell[data-page="session"] { --hx: 30rem; }
 #shell[data-page="maps"] { --hx: 24rem; --hy: 6rem; }
@@ -54,6 +58,8 @@
 
 /* ---- Navigation, on both sides of the jewel */
 #top { position: absolute; left: 0; right: 0; top: 0; height: 3.5rem; z-index: 4; }
+/* The bright paintings step back behind the names of the pages. */
+:is(.abyss, .delirium) .scene::after { content: ""; position: absolute; inset: 0 0 auto; height: 6.5rem; background: linear-gradient(color-mix(in srgb, var(--bg) 88%, transparent) 35%, transparent); }
 #top nav { display: grid; grid-template-columns: 1fr 1fr; gap: calc(327px * var(--f) - 1rem); height: 100%; text-shadow: 0 1px 4px #000, 0 0 12px #000; }
 #top nav > div { display: flex; gap: clamp(.9rem, 1.7vw, 2.4rem); align-items: center; }
 #top nav > div:first-child { justify-content: flex-end; }
@@ -121,11 +127,11 @@ h1, h2 { font-family: var(--display); }
 /* ---- Controls */
 .btn {
   flex: none; height: 2.1rem; padding: 0 1rem; white-space: nowrap; color: var(--tx); text-shadow: 0 1px 2px #000;
-  background: linear-gradient(color-mix(in srgb, var(--mid) 90%, #fff 3%), #0a0302); border: 1px solid #000;
+  background: linear-gradient(color-mix(in srgb, var(--mid) 90%, #fff 3%), color-mix(in srgb, var(--bg) 85%, #000)); border: 1px solid #000;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rim) 75%, #000), 0 1px 4px #000a; transition: box-shadow .15s, color .15s;
 }
 .btn:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--rimhi), 0 1px 4px #000a; color: #fff; }
-.btn:active:not(:disabled) { background: #0a0302; }
+.btn:active:not(:disabled) { background: color-mix(in srgb, var(--bg) 85%, #000); }
 .btn:disabled { color: color-mix(in srgb, var(--mu) 70%, transparent); cursor: default; }
 .btn.forged { height: 2.6rem; min-width: 11.5rem; padding: 0 2rem 2px; background: var(--plate) center / 100% 118%; border: 0; box-shadow: none; transition: filter .15s; }
 .btn.forged:hover:not(:disabled) { filter: brightness(1.4); box-shadow: none; }
@@ -155,7 +161,7 @@ h1, h2 { font-family: var(--display); }
 .search svg { position: absolute; left: .6rem; top: .55rem; width: 1rem; fill: none; stroke: var(--mu); stroke-width: 1.5; pointer-events: none; }
 .search input::-webkit-search-cancel-button { appearance: none; width: .8rem; height: .8rem; cursor: pointer; background: var(--mu); clip-path: polygon(12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%, 88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%, 0 12%); }
 .select select { width: auto; max-width: 18rem; padding: 0 2rem 0 .8rem; appearance: none; cursor: pointer; }
-.select select option { color: var(--tx); background: #140605; }
+.select select option { color: var(--tx); background: var(--bg); }
 .select::after { content: ""; position: absolute; right: .85rem; top: .72rem; width: .42rem; height: .42rem; rotate: 45deg; border: solid var(--mu); border-width: 0 1.5px 1.5px 0; pointer-events: none; }
 [type=number] { width: 6rem; padding: 0 .6rem; text-align: right; }
 [type=number]::-webkit-inner-spin-button { display: none; }
@@ -432,11 +438,15 @@ ol, ul { padding: 0; list-style: none; }
 .wrap { margin-top: .5rem; max-width: 36rem; }
 .wrap b { color: var(--tx); }
 .bad { color: var(--val); }
-.looks { display: flex; gap: 1rem; margin-bottom: .6rem; }
-.look { flex: 1; max-width: 14rem; color: var(--mu); text-align: left; }
+.looks { display: grid; grid-template-columns: repeat(3, minmax(0, 14rem)); gap: .8rem 1rem; margin-bottom: .6rem; }
+.look { color: var(--mu); text-align: left; }
 .look i { display: block; height: 5rem; margin-bottom: .3rem; background: center / cover; box-shadow: inset 0 0 0 1px var(--rim); opacity: .6; transition: opacity .2s; }
 .look.red i { background-image: url(http://art.localhost/painting/red); }
 .look.stars i { background-image: url(http://art.localhost/painting/stars); }
+.look.abyss i { background-image: url(http://art.localhost/painting/abyss); }
+.look.breach i { background-image: url(http://art.localhost/painting/breach); }
+.look.maven i { background-image: url(http://art.localhost/painting/maven); }
+.look.delirium i { background-image: url(http://art.localhost/painting/delirium); }
 .look:hover i { opacity: 1; }
 .look[aria-pressed=true] { color: var(--tx); }
 .look[aria-pressed=true] i { opacity: 1; box-shadow: inset 0 0 0 2px var(--rimhi); }
@@ -456,7 +466,7 @@ ol, ul { padding: 0; list-style: none; }
 #note b { margin-right: .5rem; color: var(--val); }
 #tip {
   position: absolute; left: 0; top: 0; z-index: 8; width: max-content; max-width: 22rem; padding: .45rem .75rem; white-space: pre-line; pointer-events: none; line-height: 1.3;
-  background: #0b0403f5; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px var(--rim), 0 6px 20px #000;
+  background: color-mix(in srgb, var(--bg) 96%, transparent); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px var(--rim), 0 6px 20px #000;
 }
 
 /* ---- A newer version of the program */

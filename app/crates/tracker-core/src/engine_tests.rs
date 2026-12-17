@@ -232,6 +232,44 @@ fn delete_removes_everything_below() {
 }
 
 #[test]
+fn reset_starts_from_nothing_and_keeps_a_copy() {
+    let desk = played_live();
+    let mut e = desk.engine();
+    let before = desk.dump();
+    e.reset(END).unwrap();
+    assert_eq!(["runs", "visits", "pickups", "costs"].map(|t| desk.count(t)), [0; 4]);
+    assert_eq!(desk.rows("select id, started, ended from sessions"), [[Value::Integer(2), Value::Integer(END), Value::Null]]);
+    let copy = desk.0.path().join(format!("history-before-reset-{END}.db"));
+    fs::rename(copy, desk.0.path().join("history.db.copy")).unwrap();
+    let kept = Connection::open(desk.0.path().join("history.db.copy")).unwrap();
+    assert_eq!(kept.query_row("select count(*) from runs", [], |r| r.get::<_, i64>(0)).unwrap(), 6);
+    assert!(before.contains("Headhunter"));
+
+    // What was read before stays read, also after another start of the program, and new loot counts.
+    drop(e);
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    assert_eq!(desk.count("runs"), 0);
+    e.end_session(END + 1).unwrap();
+    assert_eq!(desk.count("sessions"), 0, "nothing happened in it");
+    e.reset(END + 2).unwrap();
+    assert!(!desk.0.path().join(format!("history-before-reset-{}.db", END + 2)).exists(), "there was nothing to copy");
+}
+
+#[test]
+fn reset_inside_a_map_goes_on_with_that_map() {
+    let desk = Desk::new();
+    let mut e = desk.engine();
+    let enter = format!(
+        "{{\"v\":1,\"e\":\"enter\",\"t\":{START},\"character\":\"Ash\",\"league\":\"Standard\",\"area\":\"MapWorldsDunes\",\"seed\":200}}\n"
+    );
+    desk.write(DAY1, &enter);
+    e.poll().unwrap();
+    e.reset(START + 5_000).unwrap();
+    assert_eq!(desk.rows("select name, started from runs"), [[Value::Text("Dunes".into()), Value::Integer(START + 5_000)]]);
+}
+
+#[test]
 fn rename_trims_and_blank_goes_back_to_the_date() {
     let desk = played_live();
     let mut e = desk.engine();

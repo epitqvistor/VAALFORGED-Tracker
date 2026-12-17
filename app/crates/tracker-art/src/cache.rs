@@ -137,10 +137,10 @@ impl ArtCache {
                 let sprite = game.cards.as_ref()?.find(&format!("Art/2DItems/Divination/Images/{rest}"))?;
                 sprite.cut(&picture(&game.bundles, &sprite.sheet)?)?
             }
-            "painting" => painting(&game.bundles, theme(rest)?)?,
+            "painting" => painting(&game.bundles, Theme::named(rest)?)?,
             "ui" => {
                 let (of, name) = rest.split_once('/')?;
-                piece(&game.bundles, ui_images(&game.bundles, &mut game.sprites)?, theme(of)?, name)?
+                piece(&game.bundles, ui_images(&game.bundles, &mut game.sprites)?, Theme::named(of)?, name)?
             }
             "monster" => monster(&game.bundles, ui_images(&game.bundles, &mut game.sprites)?, rest)?,
             _ => return None,
@@ -156,14 +156,6 @@ fn ui_images<'a>(game: &Bundles, known: &'a mut Option<SpriteList>) -> Option<&'
         *known = Some(SpriteList::parse(&game.read("Art/UIImages1.txt").ok()??));
     }
     known.as_ref()
-}
-
-fn theme(name: &str) -> Option<Theme> {
-    match name {
-        "red" => Some(Theme::Red),
-        "stars" => Some(Theme::Stars),
-        _ => None,
-    }
 }
 
 fn stamp(client: &Path) -> String {
