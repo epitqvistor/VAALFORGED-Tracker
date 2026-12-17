@@ -67,6 +67,12 @@ public sealed class TrackerMod : IMod, IDisposable
         // Another mod may pick items up for the player; the ground tells what it took.
         GameEvents.AreaTick.Add(id, GameEvents.Always((player, seconds) =>
             WatchOf(player).Due(seconds) ? Safely(() => Watch(player, leaving: false)) : Task.CompletedTask));
+        // Each drop as it falls, so an item another mod takes at once still counts. It never holds the item for anyone.
+        GameEvents.GroundItemAllocating.Add(id, (player, ground) =>
+        {
+            Safely(() => { if (Counts(ground)) WatchOf(player).Dropped(ground); });
+            return null;
+        });
         GameEvents.CurrencyCrafted.Add(id, craft => Safely(() => Crafted(craft)));
         GameEvents.MapOpening.Add(id, request => { if (!request.Campaign) _benches.GetOrCreateValue(request.Player).Opening = (request, Now); });
         // Minions', totems' and traps' kills are the player's, too. This runs inside the kill, so it only counts.
@@ -112,7 +118,7 @@ public sealed class TrackerMod : IMod, IDisposable
 
     void Clicked(Player player, uint id, WorldItemObject ground)
     {
-        WatchOf(player).Clicked(id);
+        WatchOf(player).Clicked(id, ground);
         if (!Counts(ground)) return;
         LedgerOf(player).Clicked(id, ground, new GroundOf(player), Now);
     }

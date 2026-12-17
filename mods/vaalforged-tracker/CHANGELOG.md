@@ -5,6 +5,12 @@ All notable changes to this mod. Versions follow `<major>.<minor>.<patch>` and m
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-18
+
+### Fixed
+- Items another mod takes the moment they drop, such as an auto-stash, now count: the mod notes each drop as it falls
+  instead of only looking at the ground four times a second.
+
 ## [0.6.0] - 2026-12-17
 
 ### Added

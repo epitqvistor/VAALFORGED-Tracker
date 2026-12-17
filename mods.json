@@ -1,6 +1,6 @@
 {
   "version": 1,
   "mods": [
-    {"id": "vaalforged-tracker", "name": "Vaalforged Tracker", "description": "Writes map visits, what your maps cost, picked-up items, kills, gold and the contents of your stash to files for the Vaalforged Tracker program.", "author": "Vaalytics", "version": "0.6.0", "compatibleClientVersions": ["0.7.3-beta"], "kind": "feature", "type": "project", "path": "mods/vaalforged-tracker", "depends": ["Game"], "leagues": "all", "settings": false}
+    {"id": "vaalforged-tracker", "name": "Vaalforged Tracker", "description": "Writes map visits, what your maps cost, picked-up items, kills, gold and the contents of your stash to files for the Vaalforged Tracker program.", "author": "Vaalytics", "version": "0.6.1", "compatibleClientVersions": ["0.7.3-beta"], "kind": "feature", "type": "project", "path": "mods/vaalforged-tracker", "depends": ["Game"], "leagues": "all", "settings": false}
   ]
 }
