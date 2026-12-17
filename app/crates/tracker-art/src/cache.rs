@@ -1,7 +1,7 @@
 //! Pictures ready for the window, kept on disk so the game's files are read once.
 
 use crate::bundles::{Bundles, path_hash};
-use crate::frame::{Theme, monster, painting, picture, piece};
+use crate::frame::{Theme, monster, painting, picture, piece, stacked};
 use crate::sprites::SpriteList;
 use std::collections::HashSet;
 use std::fs;
@@ -11,7 +11,10 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 /// Raised when the same game files give other pictures than before.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
+
+/// Where the pictures of items lie that the game puts together from layers.
+const LAYERED: [&str; 2] = ["Art/2DItems/Gems/", "Art/2DItems/Flasks/"];
 
 pub struct ArtCache {
     client: PathBuf,
@@ -114,7 +117,19 @@ impl ArtCache {
                 };
                 return game.bundles.read(&format!("Art/2DArt/Fonts/Fontin-{name}.ttf")).ok()?;
             }
-            "icon" | "rune" if rest.starts_with("Art/") && rest.to_lowercase().ends_with(".dds") => picture(&game.bundles, rest)?,
+            "icon" | "rune" if rest.starts_with("Art/") && rest.to_lowercase().ends_with(".dds") => {
+                let (front, behind) = rest.split_once('+').map_or((rest, None), |(front, behind)| (front, Some(behind)));
+                let img = picture(&game.bundles, front)?;
+                // A sign without what it lies on is better than nothing.
+                let img = match behind.and_then(|b| picture(&game.bundles, b)) {
+                    Some(mut whole) => {
+                        image::imageops::overlay(&mut whole, &img, 0, 0);
+                        whole
+                    }
+                    None => img,
+                };
+                if LAYERED.iter().any(|folder| rest.starts_with(folder)) { stacked(img) } else { img }
+            }
             "card" => {
                 if game.cards.is_none() {
                     game.cards = Some(SpriteList::parse(&game.bundles.read("Art/UIDivinationImages.txt").ok()??));
@@ -228,6 +243,17 @@ mod tests {
         assert_eq!(colour(&ArtCache::new(&game, &kept)), [1, 2, 3, 255]);
         fs::remove_file(game.join("Bundles2/one.bundle.bin")).unwrap();
         assert_eq!(colour(&ArtCache::new(&game, &kept)), [1, 2, 3, 255], "from the cache");
+    }
+
+    #[test]
+    fn a_picture_lies_on_another() {
+        let dir = tempfile::tempdir().unwrap();
+        let (game, kept) = (dir.path().join("Client"), dir.path().join("cache"));
+        client(&game, &[("Art/Sign.dds", dds([0; 4])), ("Art/Base.dds", dds([1, 2, 3, 255]))]);
+        let cache = ArtCache::new(&game, &kept);
+        let at = |key| image::load_from_memory(&cache.get(key).unwrap().0).unwrap().to_rgba8().get_pixel(1, 1).0;
+        assert_eq!(at("icon/Art/Sign.dds+Art/Base.dds"), [1, 2, 3, 255]);
+        assert_eq!(at("icon/Art/Sign.dds+Art/None.dds")[3], 0);
     }
 
     #[test]

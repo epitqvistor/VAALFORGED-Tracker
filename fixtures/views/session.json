@@ -85,7 +85,7 @@
           "category": "map",
           "chaos": null,
           "count": 1,
-          "icon": null,
+          "icon": "Art/2DItems/Maps/MapNumbers16.dds+Art/Base25.dds",
           "name": "Map (Tier 16)",
           "rolling": false,
           "worth": "untraded"
@@ -140,7 +140,7 @@
           "category": "unique",
           "chaos": null,
           "count": 1,
-          "icon": "Art/2DItems/Belts/Belt3.dds",
+          "icon": "Art/2DItems/Belts/Headhunter.dds",
           "name": "Headhunter",
           "rarity": "unique",
           "t": 1797469551000,

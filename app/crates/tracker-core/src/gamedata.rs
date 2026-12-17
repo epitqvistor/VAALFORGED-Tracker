@@ -40,6 +40,10 @@ struct Area {
 pub struct GameData {
     areas: HashMap<String, Area>,
     icons: HashMap<String, String>,
+    /// The pictures of each unique by its name; a few look different on each base type.
+    uniques: HashMap<String, Vec<String>>,
+    /// For bases that have a colour, the words it goes by in the pictures of uniques.
+    colours: HashMap<String, &'static [&'static str]>,
     words: HashMap<u32, String>,
     /// The item class of a base type.
     classes: HashMap<String, String>,
@@ -73,8 +77,22 @@ impl GameData {
         }
         let icons = pairs(
             &db,
-            "select b.Id, v.DDSFile from BaseItemTypes b join ItemVisualIdentity v on v._row = b.ItemVisualIdentity where v.DDSFile <> ''",
+            &format!(
+                "select b.Id, {PICTURE} from BaseItemTypes b join ItemVisualIdentity v on v._row = b.ItemVisualIdentity where v.DDSFile <> ''"
+            ),
         )?;
+        let mut uniques: HashMap<String, Vec<String>> = HashMap::new();
+        let mut looks = db.prepare(&format!(
+            "select w.Text, {PICTURE} from UniqueStashLayout u join Words w on w._row = u.WordsKey
+             join ItemVisualIdentity v on v._row = u.ItemVisualIdentityKey
+             where v.DDSFile <> '' and not ifnull(u.IsAlternateArt, 0) order by u._row"
+        ))?;
+        for look in looks.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+            let (name, picture) = look?;
+            uniques.entry(name).or_default().push(picture);
+        }
+        let colours = pairs(&db, "select Id, Name from BaseItemTypes where Name <> ''")?;
+        let colours = colours.into_iter().filter_map(|(id, name)| Some((id, colour(&name)?))).collect();
         let words = pairs(&db, "select HASH32, Text from Words where Text <> ''")?;
         let classes = pairs(&db, "select b.Id, c.Id from BaseItemTypes b join ItemClasses c on c._row = b.ItemClassesKey")?;
         let traded = db
@@ -88,7 +106,7 @@ impl GameData {
             rows.collect::<Result<Vec<_>, _>>()
         });
         let texts = StatTexts::read(blocks.unwrap_or_default().into_iter().flatten());
-        Ok(GameData { areas, icons, words, classes, traded, qualities, texts })
+        Ok(GameData { areas, icons, uniques, colours, words, classes, traded, qualities, texts })
     }
 
     pub fn area_name(&self, area: &str) -> Option<&str> {
@@ -100,9 +118,16 @@ impl GameData {
         self.areas.get(area)?.rune.as_deref()
     }
 
-    /// An item's picture, by its base type.
-    pub fn icon(&self, base: &str) -> Option<&str> {
-        self.icons.get(base).map(String::as_str)
+    /// An item's picture: a unique has its own, everything else that of its base type.
+    pub fn icon(&self, base: &str, name: &str, rarity: Rarity) -> Option<&str> {
+        let own = || {
+            let looks = self.uniques.get(name).or_else(|| self.uniques.get(name.strip_prefix("Foulborn ")?))?;
+            let file = |look: &str| look.rsplit('/').next().unwrap_or(look).to_lowercase();
+            let of_base = self.colours.get(base).into_iter().copied().flatten();
+            of_base.filter_map(|c| looks.iter().find(|l| file(l).contains(c))).next().or(looks.first())
+        };
+        let own = if rarity == Rarity::Unique { own() } else { None };
+        own.or_else(|| self.icons.get(base)).map(String::as_str)
     }
 
     pub fn category(&self, base: &str, rarity: Rarity) -> Category {
@@ -167,6 +192,23 @@ impl Areas for GameData {
     }
 }
 
+/// The file of an item's picture. A map's holds only its number or sign, so what it lies on follows after a `+`: the newest
+/// league's.
+const PICTURE: &str = "v.DDSFile || case when v.IsAtlasOfWorldsMapIcon then ifnull(
+    (select '+' || BaseIcon_DDSFile from MapSeries where BaseIcon_DDSFile <> '' order by _row desc limit 1), '') else '' end";
+
+fn colour(base_name: &str) -> Option<&'static [&'static str]> {
+    Some(match base_name {
+        "Crimson Jewel" | "Ruby Ring" => &["red"],
+        "Viridian Jewel" => &["green"],
+        "Cobalt Jewel" => &["blue"],
+        "Sapphire Ring" => &["sapphire", "blue"],
+        "Topaz Ring" => &["topaz", "green"],
+        "Prismatic Ring" => &["prismatic"],
+        _ => return None,
+    })
+}
+
 /// LocalExile keeps the file in WAL mode, in which SQLite makes two files beside it even to read. Those are there already
 /// while the server runs; without them the file is read as one that nobody changes, so that nothing is left in the folder.
 fn open_untouched(path: &Path) -> rusqlite::Result<Connection> {
@@ -213,18 +255,26 @@ pub(crate) mod fixture {
                  create table BaseItemTypes(_row integer, Id text, Name text, ItemVisualIdentity integer, ItemClassesKey integer);
                  insert into BaseItemTypes values (0,'Metadata/Items/Currency/CurrencyModValues','Divine Orb',5,0), (1,'Bare','Bare',null,null),
                    (2,'Metadata/Items/Belts/Belt3','Leather Belt',6,1), (3,'Metadata/Items/Scarabs/ScarabAbyssNew1','Abyss Scarab',null,2),
-                   (4,'Metadata/Items/MapFragments/Mortal1','Mortal Grief',null,2), (5,'Metadata/Items/Maps/MapKeyTier16','Map (Tier 16)',null,3),
+                   (4,'Metadata/Items/MapFragments/Mortal1','Mortal Grief',null,2), (5,'Metadata/Items/Maps/MapKeyTier16','Map (Tier 16)',11,3),
                    (6,'Metadata/Items/DivinationCards/DivinationCardDoctor','The Doctor',null,4),
-                   (7,'Metadata/Items/Currency/CurrencyAddModToRare','Exalted Orb',null,0);
+                   (7,'Metadata/Items/Currency/CurrencyAddModToRare','Exalted Orb',null,0),
+                   (8,'Metadata/Items/Jewels/JewelStr','Crimson Jewel',null,null), (9,'Metadata/Items/Jewels/JewelPrismatic','Prismatic Jewel',null,null);
+                 create table UniqueStashLayout(_row integer, WordsKey integer, ItemVisualIdentityKey integer, IsAlternateArt boolean);
+                 insert into UniqueStashLayout values (0,0,10,1), (1,0,7,0), (2,1,8,0), (3,1,9,0);
                  create table ItemClasses(_row integer, Id text, Name text);
                  insert into ItemClasses values (0,'StackableCurrency','Stackable Currency'), (1,'Belt','Belts'), (2,'MapFragment','Map Fragments'),
                    (3,'MapKey','Maps'), (4,'DivinationCard','Divination Cards');
                  create table CurrencyExchange(_row integer, Item integer);
                  insert into CurrencyExchange values (0,0), (1,3), (2,4), (3,7);
-                 create table ItemVisualIdentity(_row integer, Id text, DDSFile text);
-                 insert into ItemVisualIdentity values (5,'x','Art/2DItems/Currency/CurrencyModValues.dds'), (6,'y','Art/2DItems/Belts/Belt3.dds');
+                 create table ItemVisualIdentity(_row integer, Id text, DDSFile text, IsAtlasOfWorldsMapIcon boolean);
+                 create table MapSeries(_row integer, BaseIcon_DDSFile text);
+                 insert into MapSeries values (0,'Art/Base.dds'), (1,'Art/Base25.dds');
+                 insert into ItemVisualIdentity values (5,'x','Art/2DItems/Currency/CurrencyModValues.dds',0), (6,'y','Art/2DItems/Belts/Belt3.dds',0),
+                   (7,'h','Art/2DItems/Belts/Headhunter.dds',0), (8,'b','Art/2DItems/Jewels/BlueGrandSpectrum.dds',0),
+                   (9,'r','Art/2DItems/Jewels/RedGrandSpectrum.dds',0), (10,'a','Art/2DItems/Belts/HeadhunterAlt.dds',0),
+                   (11,'m','Art/2DItems/Maps/MapNumbers16.dds',1);
                  create table Words(_row integer, Text text, HASH32 integer);
-                 insert into Words values (0,'Headhunter',3900067093);
+                 insert into Words values (0,'Headhunter',3900067093), (1,'Grand Spectrum',77);
                  create table AlternateQualityTypes(_row integer, Id text, Description text);
                  insert into AlternateQualityTypes values (12,'MapPackSizeQuality','Quality (Pack Size)');
                  create table stat_descriptions(_row integer, block text);
@@ -247,6 +297,30 @@ mod tests {
         let path = dir.path().join("client.db");
         fixture::write(&path);
         GameData::open(&path).unwrap()
+    }
+
+    #[test]
+    fn a_unique_has_its_own_picture() {
+        let d = data();
+        let belt = |name, rarity| d.icon("Metadata/Items/Belts/Belt3", name, rarity);
+        assert_eq!(belt("Headhunter", Rarity::Unique), Some("Art/2DItems/Belts/Headhunter.dds"));
+        assert_eq!(belt("Foulborn Headhunter", Rarity::Unique), Some("Art/2DItems/Belts/Headhunter.dds"));
+        assert_eq!(belt("Leather Belt", Rarity::Unique), Some("Art/2DItems/Belts/Belt3.dds"), "a unique nobody could name");
+        assert_eq!(belt("Headhunter", Rarity::Rare), Some("Art/2DItems/Belts/Belt3.dds"));
+    }
+
+    #[test]
+    fn a_map_lies_on_the_picture_of_the_newest_league() {
+        let icon = data().icon("Metadata/Items/Maps/MapKeyTier16", "Map (Tier 16)", Rarity::Rare).map(String::from);
+        assert_eq!(icon.as_deref(), Some("Art/2DItems/Maps/MapNumbers16.dds+Art/Base25.dds"));
+    }
+
+    #[test]
+    fn a_unique_with_several_pictures_goes_by_the_colour_of_its_base() {
+        let d = data();
+        let jewel = |base: &str| d.icon(base, "Grand Spectrum", Rarity::Unique);
+        assert_eq!(jewel("Metadata/Items/Jewels/JewelStr"), Some("Art/2DItems/Jewels/RedGrandSpectrum.dds"));
+        assert_eq!(jewel("Metadata/Items/Jewels/JewelPrismatic"), Some("Art/2DItems/Jewels/BlueGrandSpectrum.dds"));
     }
 
     #[test]
@@ -274,9 +348,12 @@ mod tests {
         assert_eq!(d.rune("MapWorldsDunes"), Some("Art/Dunes.dds"));
         assert_eq!(d.rune("MapWorldsStrand"), None, "an empty path is no picture");
         assert_eq!(d.rune("MapWorldsVault"), None);
-        assert_eq!(d.icon("Metadata/Items/Currency/CurrencyModValues"), Some("Art/2DItems/Currency/CurrencyModValues.dds"));
-        assert_eq!(d.icon("Bare"), None);
-        assert_eq!(d.icon("Metadata/Items/Mods/added-by-a-mod"), None);
+        assert_eq!(
+            d.icon("Metadata/Items/Currency/CurrencyModValues", "", Rarity::Normal),
+            Some("Art/2DItems/Currency/CurrencyModValues.dds")
+        );
+        assert_eq!(d.icon("Bare", "", Rarity::Normal), None);
+        assert_eq!(d.icon("Metadata/Items/Mods/added-by-a-mod", "", Rarity::Normal), None);
         assert_eq!(d.word(3900067093), Some("Headhunter"));
         assert_eq!(d.word(1), None);
     }
@@ -364,7 +441,10 @@ mod tests {
         assert_eq!(d.area_name("MapWorldsDunes"), Some("Dunes"));
         assert!(d.rune("MapWorldsDunes").unwrap().ends_with("Dunes.dds"));
         assert_eq!(d.word(3900067093), Some("Headhunter"));
-        assert_eq!(d.icon("Metadata/Items/Currency/CurrencyModValues"), Some("Art/2DItems/Currency/CurrencyModValues.dds"));
+        assert_eq!(
+            d.icon("Metadata/Items/Currency/CurrencyModValues", "", Rarity::Normal),
+            Some("Art/2DItems/Currency/CurrencyModValues.dds")
+        );
         assert_eq!(d.category("Metadata/Items/Scarabs/ScarabDomination4", Rarity::Normal), Category::Scarab);
         assert_eq!(d.category("Metadata/Items/Expedition/ExpeditionLogbook", Rarity::Magic), Category::Map);
         assert!(d.traded("Metadata/Items/Scarabs/ScarabDomination4"));

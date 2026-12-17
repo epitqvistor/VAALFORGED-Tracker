@@ -1,3 +1,4 @@
+import { version } from "../../package.json";
 import { esc } from "./format";
 import { PAINTINGS } from "./paintings";
 
@@ -59,7 +60,8 @@ function attributes(have: Element, want: Element): void {
 /** Pictures the game does not have. */
 const missing = new Set<string>();
 
-export const artUrl = (key: string) => `http://art.localhost/${encodeURI(key)}`;
+/** The window keeps pictures for a day; the version in the address makes it ask again after an update. */
+export const artUrl = (key: string) => `http://art.localhost/${encodeURI(key)}?${version}`;
 
 /** Waits until the window's own pictures are there, so it never shows half a frame; gives up after a few seconds. */
 export async function preload(theme: string): Promise<void> {
