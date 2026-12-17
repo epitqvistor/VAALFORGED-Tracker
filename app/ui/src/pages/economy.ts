@@ -32,8 +32,8 @@ export function economyPage(app: App): Page {
     html() {
       if (!loot) return "";
       const source = prices
-        ? `${esc(prices.league)} Currency Exchange prices from Live Economy, ${when(prices.hour).replace("Today,", "today at").replace("Yesterday,", "yesterday at")}${prices.offers ? "; uniques and maps from poe.ninja" : ""}.`
-        : "No prices: turn on the Live Economy mod to see values.";
+        ? `${esc(prices.league)} Currency Exchange prices, ${when(prices.hour).replace("Today,", "today at").replace("Yesterday,", "yesterday at")}${prices.offers ? "; uniques and maps from poe.ninja" : ""}.`
+        : "No prices: turn on the Live Economy mod or LE.trade to see values.";
       if (!loot.maps) return head("Economy", source) + empty("Nothing to add up yet", "The value of your loot is worked out here once you have picked something up.");
       const { divine } = loot;
       const sum = loot.market + loot.older;

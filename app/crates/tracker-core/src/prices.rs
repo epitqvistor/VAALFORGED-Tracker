@@ -1,4 +1,4 @@
-//! What items are worth: the Currency Exchange's prices, from the file the Live Economy mod keeps up to date, and for what
+//! What items are worth: the Currency Exchange's prices, from the file the Live Economy mod or LE.trade keeps up to date, and for what
 //! the exchange does not trade the offers in `market`.
 
 use crate::events::PriceTable;

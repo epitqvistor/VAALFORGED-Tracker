@@ -19,7 +19,7 @@ export function notice(n: Notice): string {
   if (n.kind === "modNotRunning") {
     return `<p><b>The tracker mod is not running</b> Install Vaalforged Tracker in Waypoint, then restart LocalExile.</p>`;
   }
-  return `<p>${n.kind === "noPrices" ? "No prices: turn on the Live Economy mod to see values." : esc(n.text)}</p>`;
+  return `<p>${n.kind === "noPrices" ? "No prices: turn on the Live Economy mod or LE.trade to see values." : esc(n.text)}</p>`;
 }
 
 export const question = (hoursAgo: number) =>

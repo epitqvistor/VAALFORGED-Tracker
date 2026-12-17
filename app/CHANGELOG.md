@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- Prices from LE.trade work as well as those from Live Economy; the program now says so, and no longer asks for Live Economy when LE.trade gives the prices. Use one of the two, not both.
+- Needs version 0.5.0 of the mod, as before.
+
 ## 0.6.2
 
 - Overview: **Reset** sets all statistics back to zero, after a question. A copy of the old history stays in the data folder.
