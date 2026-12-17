@@ -12,6 +12,11 @@ const BELOW: f64 = 40.8;
 const CREST: f64 = 0.8296;
 const TUCK: f64 = 3.4;
 
+/// How large the frame is drawn in a window of this height (in the page's pixels); `frameScale` in ui/src/frame.ts.
+fn frame_scale(height: f64) -> f64 {
+    (height / 1004.0).clamp(0.72, 1.0)
+}
+
 pub struct Crests {
     top: Outline,
     bottom: Outline,
@@ -30,6 +35,7 @@ impl Crests {
 
 /// The rectangles (left, top, right, bottom) that make up the window, in screen pixels.
 fn parts(crests: Option<&Crests>, (w, h): (i32, i32), scale: f64) -> Vec<[i32; 4]> {
+    let scale = scale * frame_scale(f64::from(h) / scale);
     let px = |css: f64| (css * scale).round() as i32;
     let mut parts = vec![[0, px(ABOVE), w, h - px(BELOW)]];
     let Some(c) = crests else { return parts };
@@ -87,14 +93,20 @@ mod tests {
     }
 
     #[test]
+    fn a_low_window_has_a_smaller_frame() {
+        assert_eq!(parts(None, (1280, 720), 1.0), [[0, 44, 1280, 691]]);
+        assert_eq!(parts(None, (2560, 1440), 2.0), [[0, 88, 2560, 1381]]);
+    }
+
+    #[test]
     fn crests_stand_in_the_middle_and_touch_the_frame() {
         let c = Crests { top: crest(100, vec![Some((40, 59)); 50]), bottom: crest(60, vec![None, Some((0, 59)), None]) };
-        let p = parts(Some(&c), (1292, 1004), 2.0);
-        let top: Vec<_> = p[1..].iter().filter(|r| r[1] < 500).collect();
+        let p = parts(Some(&c), (2584, 2008), 2.0);
+        let top: Vec<_> = p[1..].iter().filter(|r| r[1] < 1000).collect();
         assert_eq!(top.last().unwrap()[3], 129, "reaches {TUCK} px into the frame, at twice the size");
-        assert!(top.iter().all(|r| (r[0] + r[2] - 1292).abs() <= 1), "{top:?}");
-        let bottom: Vec<_> = p[1..].iter().filter(|r| r[1] > 500).collect();
-        assert!(bottom.iter().all(|r| r[1] >= 1004 - 89 && r[3] <= 1004));
+        assert!(top.iter().all(|r| (r[0] + r[2] - 2584).abs() <= 1), "{top:?}");
+        let bottom: Vec<_> = p[1..].iter().filter(|r| r[1] > 1000).collect();
+        assert!(bottom.iter().all(|r| r[1] >= 2008 - 89 && r[3] <= 2008));
         assert!(!bottom.is_empty());
     }
 }

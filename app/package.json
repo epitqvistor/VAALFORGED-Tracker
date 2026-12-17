@@ -1,13 +1,14 @@
 {
   "name": "vaalforged-tracker",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "release": "node release.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0"

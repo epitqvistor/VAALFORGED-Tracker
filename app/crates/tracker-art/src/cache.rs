@@ -1,7 +1,7 @@
 //! Pictures ready for the window, kept on disk so the game's files are read once.
 
 use crate::bundles::{Bundles, path_hash};
-use crate::frame::{Theme, painting, picture, piece};
+use crate::frame::{Theme, monster, painting, picture, piece};
 use crate::sprites::SpriteList;
 use std::collections::HashSet;
 use std::fs;
@@ -34,6 +34,7 @@ struct State {
 struct Game {
     bundles: Bundles,
     sprites: Option<SpriteList>,
+    cards: Option<SpriteList>,
     used: Instant,
 }
 
@@ -53,7 +54,7 @@ impl ArtCache {
         Self { client: client_dir.into(), dir: cache_dir.into(), state: Mutex::default() }
     }
 
-    /// The bytes and MIME type of a key such as `icon/<path in the game>` or `ui/red/jewel`. `None` when the game has no
+    /// The bytes and MIME type of a key such as `icon/<path in the game>`, `card/<painting>` or `ui/red/jewel`. `None` when the game has no
     /// such picture; that is remembered until the program restarts.
     pub fn get(&self, key: &str) -> Option<(Vec<u8>, &'static str)> {
         let (ending, mime) = if key.starts_with("font/") { ("ttf", "font/ttf") } else { ("webp", "image/webp") };
@@ -99,7 +100,7 @@ impl ArtCache {
     fn make(&self, state: &mut State, key: &str) -> Option<Vec<u8>> {
         if state.game.is_none() {
             let bundles = Bundles::open(&self.client).ok()?;
-            state.game = Some(Game { bundles, sprites: None, used: Instant::now() });
+            state.game = Some(Game { bundles, sprites: None, cards: None, used: Instant::now() });
         }
         let game = state.game.as_mut()?;
         game.used = Instant::now();
@@ -114,21 +115,32 @@ impl ArtCache {
                 return game.bundles.read(&format!("Art/2DArt/Fonts/Fontin-{name}.ttf")).ok()?;
             }
             "icon" | "rune" if rest.starts_with("Art/") && rest.to_lowercase().ends_with(".dds") => picture(&game.bundles, rest)?,
+            "card" => {
+                if game.cards.is_none() {
+                    game.cards = Some(SpriteList::parse(&game.bundles.read("Art/UIDivinationImages.txt").ok()??));
+                }
+                let sprite = game.cards.as_ref()?.find(&format!("Art/2DItems/Divination/Images/{rest}"))?;
+                sprite.cut(&picture(&game.bundles, &sprite.sheet)?)?
+            }
             "painting" => painting(&game.bundles, theme(rest)?)?,
             "ui" => {
                 let (of, name) = rest.split_once('/')?;
-                let of = theme(of)?;
-                if game.sprites.is_none() {
-                    game.sprites = Some(SpriteList::parse(&game.bundles.read("Art/UIImages1.txt").ok()??));
-                }
-                piece(&game.bundles, game.sprites.as_ref()?, of, name)?
+                piece(&game.bundles, ui_images(&game.bundles, &mut game.sprites)?, theme(of)?, name)?
             }
+            "monster" => monster(&game.bundles, ui_images(&game.bundles, &mut game.sprites)?, rest)?,
             _ => return None,
         };
         let mut out = Cursor::new(Vec::new());
         img.write_to(&mut out, image::ImageFormat::WebP).ok()?;
         Some(out.into_inner())
     }
+}
+
+fn ui_images<'a>(game: &Bundles, known: &'a mut Option<SpriteList>) -> Option<&'a SpriteList> {
+    if known.is_none() {
+        *known = Some(SpriteList::parse(&game.read("Art/UIImages1.txt").ok()??));
+    }
+    known.as_ref()
 }
 
 fn theme(name: &str) -> Option<Theme> {
@@ -258,6 +270,19 @@ mod tests {
             assert!(cache.get(key).is_none(), "{key}");
         }
         assert!(cache.get("rune/Art/2DItems/Orb.dds").is_some());
+    }
+
+    #[test]
+    fn a_card_is_found_by_its_name_and_cut_out_of_its_sheet() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = dir.path().join("Client");
+        let list = "\"Art/2DItems/Divination/Images/Fox\" \"Art/Sheets/3.dds\" 0 0 2 1\r\n";
+        let list: Vec<u8> = list.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        client(&game, &[("Art/UIDivinationImages.txt", list), ("Art/Sheets/3.dds", dds([1, 2, 3, 255]))]);
+        let cache = ArtCache::new(&game, &dir.path().join("cache"));
+        let (bytes, _) = cache.get("card/Fox").unwrap();
+        assert_eq!(image::load_from_memory(&bytes).unwrap().to_rgba8().dimensions(), (3, 2));
+        assert!(cache.get("card/Wolf").is_none());
     }
 
     #[test]

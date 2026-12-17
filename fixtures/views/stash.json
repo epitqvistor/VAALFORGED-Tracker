@@ -1,0 +1,91 @@
+[
+  {
+    "divine": 368.4,
+    "id": "1234abcd",
+    "league": "Standard",
+    "t": 1797469200000,
+    "tabs": [
+      {
+        "colour": "d2b428",
+        "folder": null,
+        "index": 7,
+        "kind": "CurrencyStash",
+        "name": "Currency",
+        "rows": [
+          {
+            "base": "Metadata/Items/Currency/CurrencyModValues",
+            "category": "currency",
+            "chaos": 2578.7999999999997,
+            "count": 7,
+            "icon": "Art/2DItems/Currency/CurrencyModValues.dds",
+            "name": "Divine Orb",
+            "rarity": "normal",
+            "unit": 368.4,
+            "worth": "market"
+          },
+          {
+            "base": "Metadata/Items/Currency/CurrencyAddModToRare",
+            "category": "currency",
+            "chaos": 250.0,
+            "count": 20,
+            "icon": null,
+            "name": "Exalted Orb",
+            "rarity": "normal",
+            "unit": 12.5,
+            "worth": "market"
+          }
+        ]
+      },
+      {
+        "colour": "c88c1e",
+        "folder": "Sell",
+        "index": 5,
+        "kind": "PremiumStash",
+        "name": "Loot",
+        "rows": [
+          {
+            "base": "Metadata/Items/Scarabs/ScarabAbyssNew1",
+            "category": "scarab",
+            "chaos": null,
+            "count": 3,
+            "icon": null,
+            "name": "Abyss Scarab",
+            "rarity": "normal",
+            "unit": null,
+            "worth": "unpriced"
+          },
+          {
+            "base": "Metadata/Items/Belts/Belt3",
+            "category": "unique",
+            "chaos": null,
+            "count": 1,
+            "icon": "Art/2DItems/Belts/Belt3.dds",
+            "name": "Headhunter",
+            "rarity": "unique",
+            "unit": null,
+            "worth": "untraded"
+          },
+          {
+            "base": "Metadata/Items/MapFragments/Mortal1",
+            "category": "map",
+            "chaos": null,
+            "count": 4,
+            "icon": null,
+            "name": "Mortal Grief",
+            "rarity": "normal",
+            "unit": null,
+            "worth": "unpriced"
+          }
+        ]
+      },
+      {
+        "colour": "7c5436",
+        "folder": null,
+        "index": 0,
+        "kind": "NormalStash",
+        "name": "1",
+        "rows": []
+      }
+    ]
+  }
+]

@@ -73,6 +73,22 @@ pub(crate) fn piece(game: &Bundles, sprites: &SpriteList, theme: Theme, name: &s
     }
 }
 
+/// The portraits of the kill counter, from the game's own pictures of monster packs, and the skull above them.
+pub(crate) fn monster(game: &Bundles, sprites: &SpriteList, name: &str) -> Option<RgbaImage> {
+    const PACKS: &str = "Necropolis/Pack Icons/";
+    // Where the head is: its corner and its size.
+    let (folder, of, (x, y, size)) = match name {
+        "normal" => (PACKS, "LanternMonsterIconLargeSkeletonMelee", (26, 2, 72)),
+        "magic" => (PACKS, "LanternMonsterIconCasterSkeleton", (24, 7, 72)),
+        "rare" => (PACKS, "LanternMonsterIconFireSkeletonCasterExtra", (40, 9, 76)),
+        "boss" => (PACKS, "AllFlameUntaintedRootspiderBoss", (39, 25, 76)),
+        "skull" => ("Ritual/", "killpointicon", (0, 0, 78)),
+        _ => return None,
+    };
+    let s = sprites.find(&format!("{GAME}{folder}{of}"))?;
+    Some(imageops::crop_imm(&s.cut(&picture(game, &s.sheet)?)?, x, y, size, size).to_image())
+}
+
 /// The loading screen behind everything, without the panel in its lower part.
 pub(crate) fn painting(game: &Bundles, theme: Theme) -> Option<RgbaImage> {
     let name = match theme {

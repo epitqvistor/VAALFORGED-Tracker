@@ -6,7 +6,9 @@
 
 :root {
   --bg: #080303; --mid: #1c0807; --tx: #f3e3d2; --mu: #b8978a; --val: #ffc56b;
-  --glow: 255, 84, 32; --rim: #8d5135; --rimhi: #e6a565;
+  --glow: 255, 84, 32; --rim: #8d5135; --rimhi: #e6a565; --blood: 122, 20, 14;
+  --f: 1; --rule: color-mix(in srgb, var(--rim) 34%, transparent); --display: FontinSC, Fontin, "Palatino Linotype", serif;
+  --s0: #cc8f1a; --s1: #a82a2a; --s2: #3f86c4; --s3: #4fae8c;
   --painting: url(http://art.localhost/painting/red);
   --corner-tl: url(http://art.localhost/ui/red/corner-tl); --corner-tr: url(http://art.localhost/ui/red/corner-tr);
   --side-l: url(http://art.localhost/ui/red/side-l); --side-r: url(http://art.localhost/ui/red/side-r);
@@ -16,7 +18,7 @@
 }
 :root.stars {
   --bg: #06080a; --mid: #10171b; --tx: #ece6d4; --mu: #9aa3a0; --val: #f2cd7c;
-  --glow: 120, 180, 230; --rim: #6d5a33; --rimhi: #d9b971;
+  --glow: 120, 180, 230; --rim: #6d5a33; --rimhi: #d9b971; --blood: 46, 74, 92;
   --painting: url(http://art.localhost/painting/stars);
   --corner-tl: url(http://art.localhost/ui/stars/corner-tl); --corner-tr: url(http://art.localhost/ui/stars/corner-tr);
   --side-l: url(http://art.localhost/ui/stars/side-l); --side-r: url(http://art.localhost/ui/stars/side-r);
@@ -25,42 +27,48 @@
   --plate: url(http://art.localhost/ui/stars/plate);
 }
 
+/* Type grows with the window, the page does not: wider windows show more. */
+html { font-size: clamp(14.5px, 10px + .390625vw, 20px); }
 html, body { height: 100%; overflow: hidden; background: transparent; }
-body { color: var(--tx); font: 17px/1.4 Fontin, "Palatino Linotype", serif; user-select: none; cursor: default; }
+body { color: var(--tx); font: 1rem/1.35 Fontin, "Palatino Linotype", serif; user-select: none; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 h1, h2, b, strong { font-weight: 400; }
+/* A gain and a loss */
+.up { color: #93b56a; }
+.down { color: #d0694f; }
 :focus-visible { outline: 2px solid var(--val); outline-offset: 4px; }
 .sc { font-family: FontinSC, Fontin, "Palatino Linotype", serif; }
 
-#shell { position: absolute; inset: 87.2px 26px 66.8px; }
-#shell::before { content: ""; position: absolute; inset: -16px; background: var(--bg); }
-.max #shell { inset: 26px; }
+/* `--f` is how large the frame is drawn, set by frame.ts. */
+#shell { position: absolute; inset: calc(87.2px * var(--f)) calc(26px * var(--f)) calc(66.8px * var(--f)); }
+#shell::before { content: ""; position: absolute; inset: calc(-16px * var(--f)); background: var(--bg); }
+.max #shell { inset: calc(26px * var(--f)); }
 
-.frame { position: absolute; inset: -26px; z-index: 5; pointer-events: none; }
+.frame { position: absolute; inset: calc(-26px * var(--f)); z-index: 5; pointer-events: none; }
 .frame i { position: absolute; background-repeat: no-repeat; background-size: 100% 100%; }
-.corner { width: 374px; height: 374px; }
+.corner { width: calc(374px * var(--f)); height: calc(374px * var(--f)); }
 .corner.tl, .corner.bl { left: 0; background-image: var(--corner-tl); }
 .corner.tr, .corner.br { right: 0; background-image: var(--corner-tr); }
 .corner.tl, .corner.tr { top: 0; }
 .corner.bl, .corner.br { bottom: 0; transform: scaleY(-1); }
-.frame .side { top: 373px; bottom: 373px; width: 38px; background-repeat: repeat-y; background-size: 38px 170px; }
+.frame .side { top: calc(373px * var(--f)); bottom: calc(373px * var(--f)); width: calc(38px * var(--f)); background-repeat: repeat-y; background-size: calc(38px * var(--f)) calc(170px * var(--f)); }
 .side.l { left: 0; background-image: var(--side-l); }
 .side.r { right: 0; background-image: var(--side-r); }
-.frame .rail { left: 373px; right: 373px; height: 27.2px; background-image: var(--rail); background-repeat: repeat-x; background-size: 170px 27.2px; }
+.frame .rail { left: calc(373px * var(--f)); right: calc(373px * var(--f)); height: calc(27.2px * var(--f)); background-image: var(--rail); background-repeat: repeat-x; background-size: calc(170px * var(--f)) calc(27.2px * var(--f)); }
 .rail.t { top: 0; }
 .rail.b { bottom: 0; transform: scaleY(-1); }
-.jewel { left: calc(50% - 163.9px); top: 0; width: 327.8px; height: 89px; background-image: var(--jewel); }
-.crest.t { left: calc(50% - 330.2px); bottom: calc(100% - 3.4px); width: 660.4px; height: 53.1px; background-image: var(--crest-t); }
-.crest.b { left: calc(50% - 205.7px); top: calc(100% - 3.4px); width: 411.5px; height: 29.9px; background-image: var(--crest-b); }
+.jewel { left: calc(50% - 163.9px * var(--f)); top: 0; width: calc(327.8px * var(--f)); height: calc(89px * var(--f)); background-image: var(--jewel); }
+.crest.t { left: calc(50% - 330.2px * var(--f)); bottom: calc(100% - 3.4px * var(--f)); width: calc(660.4px * var(--f)); height: calc(53.1px * var(--f)); background-image: var(--crest-t); }
+.crest.b { left: calc(50% - 205.7px * var(--f)); top: calc(100% - 3.4px * var(--f)); width: calc(411.5px * var(--f)); height: calc(29.9px * var(--f)); background-image: var(--crest-b); }
 .max .crest { display: none; }
 
 #grips i { position: absolute; z-index: 6; }
 #grips [data-grip="North"], #grips [data-grip="South"] { left: 14px; right: 14px; height: 8px; cursor: ns-resize; }
 #grips [data-grip="West"], #grips [data-grip="East"] { top: 14px; bottom: 14px; width: 8px; cursor: ew-resize; }
-#grips [data-grip^="North"] { top: -26px; }
-#grips [data-grip^="South"] { bottom: -26px; }
-#grips [data-grip$="West"] { left: -26px; }
-#grips [data-grip$="East"] { right: -26px; }
+#grips [data-grip^="North"] { top: calc(-26px * var(--f)); }
+#grips [data-grip^="South"] { bottom: calc(-26px * var(--f)); }
+#grips [data-grip$="West"] { left: calc(-26px * var(--f)); }
+#grips [data-grip$="East"] { right: calc(-26px * var(--f)); }
 #grips [data-grip="NorthWest"], #grips [data-grip="SouthEast"] { width: 22px; height: 22px; cursor: nwse-resize; }
 #grips [data-grip="NorthEast"], #grips [data-grip="SouthWest"] { width: 22px; height: 22px; cursor: nesw-resize; }
 .max #grips { display: none; }

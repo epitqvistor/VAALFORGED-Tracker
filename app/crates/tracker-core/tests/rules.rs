@@ -1,4 +1,4 @@
-use tracker_core::events::{Event, EventKind, Pickup, PriceTable, Rarity};
+use tracker_core::events::{Event, EventKind, Pickup, PriceTable, Rarity, Tally};
 use tracker_core::rules::Change::*;
 use tracker_core::rules::{AreaKind, Areas, Change, Rules};
 
@@ -25,6 +25,7 @@ fn loot(name: &str) -> Pickup {
         item_level: 1,
         identified: true,
         prices: PriceTable::Current,
+        foulborn: false,
     }
 }
 
@@ -54,6 +55,7 @@ fn events(script: &str) -> Vec<Event> {
             "pickup" => EventKind::Pickup(loot(w[2])),
             "completed" => EventKind::Completed,
             "alive" => EventKind::Alive,
+            "tally" => EventKind::Tally(Tally { kills: [w[2].parse().unwrap(), 0, 0, 1], gold: 100 }),
             other => panic!("{other}"),
         };
         out.push(Event { t, character: who.clone(), league: "S".into(), area: area.clone(), seed, kind });
@@ -308,6 +310,16 @@ fn break_of_7_hours_does_not_ask() {
 }
 
 #[test]
+fn started_by_hand_only() {
+    let mut r = Rules::default();
+    r.manual = true;
+    assert_eq!(play(&mut r, "0 enter Dunes 7; 5 pickup Orb; 60 leave"), []);
+    assert_eq!(r.start_session(100_000), [session(1, 100)]);
+    let c = play(&mut r, "200 enter Dunes 7; 205 pickup Orb");
+    assert_eq!(c, [run(1, 1, "Dunes", 7, 200), open(1, "Dunes", 7, 200), got(1, "Orb", 205)]);
+}
+
+#[test]
 fn completed_marks_the_run() {
     let c = play(&mut Rules::default(), "0 enter Dunes 7; 50 completed");
     assert_eq!(c[3..], [RunCompleted { run: 1 }]);
@@ -334,4 +346,13 @@ fn state_survives_serialization() {
     }
     assert_eq!(pieces, whole);
     assert_eq!(r.answer(true), [SessionsJoined { from: 2, into: 1 }]);
+}
+
+#[test]
+fn kills_count_for_the_map_the_player_is_in() {
+    let mut r = Rules::default();
+    assert_eq!(play(&mut r, "0 enter Hideout 1; 1 tally 5"), []);
+    let c = play(&mut r, "10 enter Dunes 7; 11 tally 5; 12 tally 2; 13 leave; 14 enter Hideout 1; 15 tally 9");
+    let tallied = |n| Tallied { run: 1, tally: Tally { kills: [n, 0, 0, 1], gold: 100 } };
+    assert_eq!(c.into_iter().filter(|c| matches!(c, Tallied { .. })).collect::<Vec<_>>(), [tallied(5), tallied(2)]);
 }

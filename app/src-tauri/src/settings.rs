@@ -37,6 +37,47 @@ impl Rect {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum OverlayMode {
+    /// The band alone.
+    #[default]
+    Compact,
+    /// The band with a panel under it.
+    Expanded,
+}
+
+/// What the overlay shows besides its band.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OverlayParts {
+    pub session: bool,
+    pub progress: bool,
+    pub loot: bool,
+    pub drops: bool,
+    /// Gold and killed monsters, under the band in both modes.
+    pub tally: bool,
+    /// Pickups that fall in under the band.
+    pub feed: bool,
+}
+
+impl Default for OverlayParts {
+    fn default() -> Self {
+        Self { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }
+    }
+}
+
+/// What values are written in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Currency {
+    /// Chaos Orbs, and Divine Orbs from one up.
+    #[default]
+    Auto,
+    Chaos,
+    Divine,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -48,6 +89,22 @@ pub struct Settings {
     pub overlay_scale: f32,
     /// Where the overlay's middle is, from 0 to 1 of the game window. `None`: top centre.
     pub overlay_pos: Option<(f32, f32)>,
+    pub overlay_mode: OverlayMode,
+    pub overlay_opacity: f32,
+    pub overlay_parts: OverlayParts,
+    /// The window that counts monsters by rarity.
+    pub kills: bool,
+    /// Where its middle is. `None`: at the left edge.
+    pub kills_pos: Option<(f32, f32)>,
+    /// Announce valuable pickups only.
+    pub overlay_valuable_only: bool,
+    /// From this many Chaos Orbs a pickup counts as valuable.
+    pub valuable_from: f64,
+    pub currency: Currency,
+    /// The first map starts a session by itself.
+    pub auto_start: bool,
+    /// Ask GitHub for a newer version when the program starts.
+    pub check_updates: bool,
     /// The main window in screen pixels.
     pub window: Option<Rect>,
     pub maximized: bool,
@@ -62,6 +119,16 @@ impl Default for Settings {
             overlay: true,
             overlay_scale: 1.0,
             overlay_pos: None,
+            overlay_mode: OverlayMode::Compact,
+            overlay_opacity: 1.0,
+            overlay_parts: OverlayParts::default(),
+            kills: true,
+            kills_pos: None,
+            overlay_valuable_only: false,
+            valuable_from: 20.0,
+            currency: Currency::Auto,
+            auto_start: true,
+            check_updates: true,
             window: None,
             maximized: false,
         }
@@ -69,12 +136,17 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// A damaged file is set aside as `settings.json.bad`, and the defaults are used.
+    /// What cannot be understood gets its default, and the file as it was is kept as `settings.json.bad`.
     pub fn load(file: &Path) -> Settings {
         let Ok(text) = fs::read(file) else { return Settings::default() };
         let mut settings = serde_json::from_slice(&text).unwrap_or_else(|_| {
-            let _ = fs::rename(file, file.with_extension("json.bad"));
-            Settings::default()
+            let _ = fs::copy(file, file.with_extension("json.bad"));
+            let known: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(&text).unwrap_or_default();
+            known.into_iter().fold(Settings::default(), |good, (key, value)| {
+                let Ok(serde_json::Value::Object(mut all)) = serde_json::to_value(&good) else { return good };
+                all.insert(key, value);
+                serde_json::from_value(all.into()).unwrap_or(good)
+            })
         });
         settings.tidy();
         settings
@@ -88,7 +160,12 @@ impl Settings {
 
     pub fn tidy(&mut self) {
         self.overlay_scale = if self.overlay_scale.is_finite() { self.overlay_scale.clamp(0.8, 1.5) } else { 1.0 };
-        self.overlay_pos = self.overlay_pos.filter(|(x, y)| (0.0..=1.0).contains(x) && (0.0..=1.0).contains(y));
+        let opacity = self.overlay_opacity;
+        self.overlay_opacity = if opacity.is_finite() { opacity.clamp(0.4, 1.0) } else { 1.0 };
+        self.valuable_from = if self.valuable_from.is_finite() { self.valuable_from.clamp(1.0, 1e6) } else { 20.0 };
+        for pos in [&mut self.overlay_pos, &mut self.kills_pos] {
+            *pos = pos.filter(|(x, y)| (0.0..=1.0).contains(x) && (0.0..=1.0).contains(y));
+        }
     }
 }
 
@@ -117,8 +194,9 @@ pub fn place_window(was: Option<Rect>, size: (i32, i32), screens: &[Rect]) -> Re
             let (w, h) = was.overlap(*s);
             w >= 200 && h >= 150
         };
-        if screens.iter().any(seen) {
-            return was;
+        if let Some(screen) = screens.iter().find(|s| seen(s)) {
+            // The upper edge is what the window is moved by.
+            return Rect { y: was.y.max(screen.y), ..was };
         }
     }
     let screen = screens.first().copied().unwrap_or(Rect { x: 0, y: 0, w: 1920, h: 1080 });
@@ -144,6 +222,18 @@ mod tests {
     }
 
     #[test]
+    fn one_bad_value_does_not_cost_the_others() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        fs::write(&file, r#"{"folder":"D:/LocalExile","overlayMode":"huge","valuableFrom":null,"overlayPos":[0.2,0.3]}"#)
+            .unwrap();
+        let s = Settings::load(&file);
+        assert_eq!((s.folder, s.overlay_pos), (Some("D:/LocalExile".into()), Some((0.2, 0.3))));
+        assert_eq!((s.overlay_mode, s.valuable_from), (OverlayMode::Compact, 20.0));
+        assert!(file.with_extension("json.bad").exists());
+    }
+
+    #[test]
     fn settings_round_trip() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("settings.json");
@@ -155,6 +245,16 @@ mod tests {
             overlay: false,
             overlay_scale: 1.2,
             overlay_pos: Some((0.25, 0.5)),
+            overlay_mode: OverlayMode::Expanded,
+            overlay_opacity: 0.7,
+            overlay_parts: OverlayParts { loot: false, ..OverlayParts::default() },
+            kills: false,
+            kills_pos: Some((0.1, 0.6)),
+            overlay_valuable_only: true,
+            valuable_from: 75.0,
+            currency: Currency::Chaos,
+            auto_start: false,
+            check_updates: false,
             window: Some(Rect { x: -1500, y: 20, w: 1292, h: 1004 }),
             maximized: true,
         };
@@ -178,6 +278,30 @@ mod tests {
         fs::write(&file, r#"{"theme":"stars","overlayScale":9,"overlayPos":[4,0.5],"later":1}"#).unwrap();
         let s = Settings::load(&file);
         assert_eq!((s.theme, s.animations, s.overlay_scale, s.overlay_pos), (Theme::Stars, true, 1.5, None));
+    }
+
+    /// Settings of 0.1 keep what they say, and the new ones start as the program was before.
+    #[test]
+    fn settings_of_the_first_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        fs::write(
+            &file,
+            r#"{"folder":"D:/LocalExile","theme":"stars","animations":false,"overlay":true,"overlayScale":1.2,"overlayPos":[0.3,0.7],
+                "window":{"x":1,"y":2,"w":1300,"h":1010},"maximized":true}"#,
+        )
+        .unwrap();
+        let s = Settings::load(&file);
+        assert_eq!((s.overlay_scale, s.overlay_pos, s.maximized), (1.2, Some((0.3, 0.7)), true));
+        assert_eq!(s.window, Some(Rect { x: 1, y: 2, w: 1300, h: 1010 }));
+        assert_eq!((s.overlay_mode, s.overlay_opacity, s.auto_start), (OverlayMode::Compact, 1.0, true));
+        assert_eq!((s.kills, s.kills_pos, s.overlay_parts.tally, s.check_updates), (true, None, true, true));
+    }
+
+    #[test]
+    fn a_window_above_the_screen_comes_down() {
+        let was = Rect { x: 100, y: -400, w: 1300, h: 1000 };
+        assert_eq!(place_window(Some(was), (1292, 1004), &[ONE]), Rect { y: 0, ..was });
     }
 
     const ONE: Rect = Rect { x: 0, y: 0, w: 2560, h: 1392 };

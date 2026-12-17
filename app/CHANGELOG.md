@@ -1,5 +1,91 @@
 # Changelog
 
+## 0.6.0
+
+- The tracker updates itself: a message at the start tells of a newer version, and one click downloads and installs it.
+- Settings: a button that checks for updates, and a switch for looking at the start.
+- Needs version 0.5.0 of the mod, as before.
+
+## 0.5.3
+
+- The kill counter has a band of its own with the totals, and a monster's portrait for each rarity, from your own game client.
+
+## 0.5.2
+
+- The slim band is back; its time and value are smaller, so they stay between the rails.
+
+## 0.5.1
+
+- The overlay never cuts the name of a drop: the valuable drops have a line each.
+- The text of the panel and of the kill counter stays off their fading edges.
+- Time and value sit inside the rails of the band.
+
+## 0.5.0
+
+- Gold and killed monsters of the map, in a line under the overlay.
+- Kill counter: a small window of its own with normal, magic, rare and boss monsters, for the map and the session.
+- The Session page tells monsters and gold of each map and of all.
+- Needs version 0.5.0 of the mod.
+
+## 0.4.0
+
+- Uniques have a price, also before they are identified, and so do maps, gems, old divination cards, scarabs and other things the
+  Currency Exchange has no price for. These prices come from poe.ninja, which the program asks every three hours.
+- What is no longer traded, such as Obscured Delirium Orbs, has its last known price as an estimate.
+- Loot and costs without a price get an estimate as soon as there is one, in saved sessions too.
+- The map itself now counts towards its cost.
+- Names of unidentified uniques need version 0.4.0 of the mod.
+
+## 0.3.1
+
+- Fixed: a Windows title bar and frame no longer appear around the overlay while you move it, or stay there afterwards.
+
+## 0.3.0
+
+- What a map cost: scarabs and fragments in the map device, and every orb used on it, at the prices of that time. Sessions, maps,
+  history and the overlay show the profit.
+- What a map was like: its modifiers, item quantity, rarity, pack size and quality, under "Map and cost" in a session.
+- "What pays" on the Maps page compares your runs by modifier, quantity, rarity, pack size, quality, kind of map or scarab, and
+  says which differences may be chance.
+- Economy lists everything that went into your maps.
+- Needs version 0.3.0 of the mod. Maps from before have no cost.
+
+## 0.2.3
+
+- The round badge of a map, in the lists and on the overlay, holds its painting instead of its Atlas sign.
+
+## 0.2.2
+
+- Maps have a painting: the art of a divination card that drops there, read from your own client. It is on the Maps page and
+  beside the title of a session's map.
+
+## 0.2.1
+
+- The overlay's band no longer falls apart for a moment when you pick up something valuable.
+- The same items are one line in a session's and a map's loot. "Every pickup" lists them one by one, as before.
+
+## 0.2.0
+
+- New window with eight pages: Overview, Session, Maps, Loot, Stash, Economy, History and Settings.
+- Session: a table of every pickup with price each, total, map and time; search, categories, sorting, and charts for the session
+  or one map.
+- Maps: every run of every session, by map name or one by one, with the best and the poorest, and what a map gave.
+- Loot: everything ever picked up, by category, with each find of an item and the change of its price since.
+- Stash: every tab of your stash with its value, and the price of each thing in it, after you open the stash in the game. Needs
+  version 0.2.0 of the mod.
+- Economy: what your loot is worth and how sure that is: exchange price of that time, estimated from another time, traded but
+  no price known, or not traded on the exchange.
+- History: search, sorting, value per hour from session to session, and comparing two to four sessions side by side.
+- Overlay: a second, expanded mode with the session's numbers, this map against your average, its loot by category and the
+  last valuable drops. Opacity, the parts shown, and only valuable pickups can be chosen. While you move it, its mode and size can be
+  changed on the spot.
+- Settings: currency (chaos, divine or both), what counts as valuable, whether sessions start by themselves, and an export of all
+  loot to CSV.
+- Loot from 0.1 counts as estimated: that version did not write down which hour a price was from.
+- Two of the same item picked up in the same moment no longer flicker, or lose a line.
+- One damaged setting no longer resets all the others.
+- Saved sessions are kept. The history file is converted once, and a copy of the old one stays beside it as `history-v1.db`.
+
 ## 0.1.1
 
 - The first map starts a session by itself, also when the game writes a line before the map is entered.

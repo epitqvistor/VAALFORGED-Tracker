@@ -1,8 +1,8 @@
 //! Event files in, history out.
 
-use crate::events::{EventKind, Pickup};
+use crate::events::{EventKind, Pickup, PriceTable, Rarity};
 use crate::gamedata::GameData;
-use crate::prices::Prices;
+use crate::prices::{Price, Priced, Prices, What};
 use crate::reader::{Cursor, EventReader};
 use crate::rules::{Change, Rules, RunId, SessionId};
 use crate::store::{Store, Writer};
@@ -42,6 +42,8 @@ pub struct Engine {
     rules: Rules,
     last_line: Option<i64>,
     prices: Prices,
+    /// There are new prices for what had none.
+    reprice: bool,
     data: GameData,
 }
 
@@ -64,21 +66,51 @@ impl Engine {
             rules,
             last_line,
             prices,
+            reprice: false,
             data,
         })
     }
 
     /// Takes in what the mod wrote since the last call. All of it is stored, or none of it and the next call tries again.
     pub fn poll(&mut self) -> Result<Vec<Update>, EngineError> {
-        self.take_in().inspect_err(|_| self.reader = EventReader::new(self.events_dir.clone(), self.cursor.clone()))
+        let mut updates =
+            self.take_in().inspect_err(|_| self.reader = EventReader::new(self.events_dir.clone(), self.cursor.clone()))?;
+        if self.reprice && self.price_the_rest()? {
+            updates.push(Update::Changed);
+        }
+        self.reprice = false;
+        Ok(updates)
+    }
+
+    /// What had no price when it was found gets one as an estimate, once there is one; true when any did.
+    fn price_the_rest(&mut self) -> Result<bool, EngineError> {
+        let mut found = Vec::new();
+        for r in self.store.priceless()? {
+            // Which league's prices these were is not kept; nearly always it is the current one.
+            let price = self.prices.price(What { base: &r.base, name: &r.name, unique: r.unique }, PriceTable::Current, r.t);
+            found.extend(price.map(|p| (r, Price { priced: Priced::Older, ..p })));
+        }
+        if found.is_empty() {
+            return Ok(false);
+        }
+        let tx = self.store.write()?;
+        for (row, price) in &found {
+            tx.priced_later(row, *price, self.prices.divine(PriceTable::Current, row.t))?;
+        }
+        tx.commit()?;
+        Ok(true)
+    }
+
+    fn refresh(&mut self) {
+        self.reprice |= self.prices.refresh();
     }
 
     fn take_in(&mut self) -> Result<Vec<Update>, EngineError> {
         let lines = self.reader.poll()?;
         let Some((_, end)) = lines.last() else { return Ok(Vec::new()) };
         let end = end.clone();
-        if lines.iter().any(|(e, _)| matches!(e, Some(e) if matches!(e.kind, EventKind::Pickup(_)))) {
-            self.prices.refresh();
+        if lines.iter().any(|(e, _)| matches!(e, Some(e) if matches!(e.kind, EventKind::Pickup(_) | EventKind::Enter { .. }))) {
+            self.refresh();
         }
         let mut rules = self.rules.clone();
         let mut last_line = self.last_line;
@@ -138,6 +170,11 @@ impl Engine {
         Ok(self.store.delete(id)?)
     }
 
+    /// With `by_hand` a map starts no session by itself.
+    pub fn start_by_hand(&mut self, by_hand: bool) {
+        self.rules.manual = by_hand;
+    }
+
     pub fn store(&self) -> &Store {
         &self.store
     }
@@ -148,7 +185,12 @@ impl Engine {
 
     /// Reads new prices if there are any.
     pub fn prices(&mut self) -> &Prices {
-        self.prices.refresh();
+        self.refresh();
+        &self.prices
+    }
+
+    /// The prices as they were read last.
+    pub fn known_prices(&self) -> &Prices {
         &self.prices
     }
 
@@ -178,12 +220,21 @@ fn save(
             Change::VisitOpened { run, area, seed, t } => tx.visit_opened(run, &area, seed, t)?,
             Change::VisitClosed { run, t } => tx.visit_closed(run, t)?,
             Change::RunCompleted { run } => tx.run_completed(run)?,
-            Change::Looted { run, t, mut pickup } => {
-                if let Some(name) = pickup.word.and_then(|w| data.word(w)) {
-                    pickup.name = name.into();
+            Change::Tallied { run, tally } => tx.tallied(run, tally)?,
+            Change::Opened { run, stats, spent } => {
+                tx.run_opened(run, &stats)?;
+                for s in &spent {
+                    tx.spent(run, s, prices.price(What { base: &s.base, name: &s.name, unique: false }, s.prices, s.t))?;
                 }
-                let chaos = prices.chaos(&pickup.base, pickup.prices, t);
-                tx.looted(run, t, &pickup, chaos, prices.divine(pickup.prices, t))?;
+            }
+            Change::Looted { run, t, mut pickup } => {
+                if let Some(name) = data.item_name(pickup.word, pickup.foulborn) {
+                    pickup.name = name;
+                }
+                let what = What { base: &pickup.base, name: &pickup.name, unique: pickup.rarity == Rarity::Unique };
+                let price = prices.price(what, pickup.prices, t);
+                let chaos = price.map(|p| p.chaos);
+                tx.looted(run, t, &pickup, price, prices.divine(pickup.prices, t))?;
                 updates.push(Update::Looted { run, t, pickup, chaos });
             }
         }

@@ -1,4 +1,5 @@
 import { esc } from "./format";
+import { PAINTINGS } from "./paintings";
 
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document): T => {
   const found = root.querySelector<T>(selector);
@@ -16,15 +17,16 @@ export function morph(el: Element, html: string): void {
 const key = (n: Node) => (n instanceof Element ? n.getAttribute("data-k") : null);
 
 function children(parent: Node, wanted: Node): void {
-  const keyed = new Map<string, Node>();
+  // Several of one name stand for each other in their order.
+  const keyed = new Map<string, Node[]>();
   for (const n of parent.childNodes) {
     const k = key(n);
-    if (k !== null) keyed.set(k, n);
+    if (k !== null) keyed.set(k, [...(keyed.get(k) ?? []), n]);
   }
   let at = parent.firstChild;
   for (const want of [...wanted.childNodes]) {
     const k = key(want);
-    let have: Node | null = k === null ? at : (keyed.get(k) ?? null);
+    let have: Node | null = k === null ? at : (keyed.get(k)?.shift() ?? null);
     if (have && (have.nodeName !== want.nodeName || key(have) !== k)) have = null;
     if (!have) {
       parent.insertBefore(want, at);
@@ -47,6 +49,11 @@ function children(parent: Node, wanted: Node): void {
 function attributes(have: Element, want: Element): void {
   for (const { name } of [...have.attributes]) if (!want.hasAttribute(name)) have.removeAttribute(name);
   for (const { name, value } of want.attributes) if (have.getAttribute(name) !== value) have.setAttribute(name, value);
+  // Once used, these no longer follow their attributes.
+  if (have instanceof HTMLInputElement && want instanceof HTMLInputElement && have !== document.activeElement) {
+    if (have.type === "checkbox") have.checked = want.hasAttribute("checked");
+    if (have.type === "range") have.value = want.value;
+  }
 }
 
 /** Pictures the game does not have. */
@@ -83,10 +90,28 @@ export const orb = (kind: "div" | "c" | null) =>
 
 const BLANK_RUNE = `<svg class="norune" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 20 58 40 40 60 22 40Z" fill="none" stroke="currentColor" stroke-width="3"/></svg>`;
 
-export const rune = (path: string | null) =>
+const rune = (path: string | null) =>
   path && !missing.has(artUrl(`rune/${path}`)) ? `<img class="rune" src="${esc(artUrl(`rune/${path}`))}" alt="" draggable="false">` : BLANK_RUNE;
 
-/** A missing picture gives way to a name or a plain sign. */
+const paintingUrl = (map: string | null) => {
+  const art = map && PAINTINGS[map];
+  const url = art ? artUrl(`card/${art}`) : null;
+  return url && !missing.has(url) ? url : null;
+};
+
+/** What a map's round badge holds: its painting, or else the sign it has on the Atlas. */
+export function badge(map: string | null, sign: string | null): string {
+  const url = paintingUrl(map);
+  return url ? `<img class="face" src="${esc(url)}" alt="" draggable="false">` : rune(sign);
+}
+
+/** The painting of a map, for the head of what is said about it; nothing for a map without one. */
+export function painting(map: string): string {
+  const url = paintingUrl(map);
+  return url ? `<img class="mapart" data-k="art-${esc(map)}" src="${esc(url)}" alt="" draggable="false">` : "";
+}
+
+/** A missing picture gives way to a name or a plain sign, a painting to nothing. */
 export function watchMissingPictures(): void {
   document.addEventListener(
     "error",
@@ -94,7 +119,8 @@ export function watchMissingPictures(): void {
       const img = e.target;
       if (!(img instanceof HTMLImageElement)) return;
       missing.add(img.src);
-      if (img.classList.contains("rune")) img.outerHTML = BLANK_RUNE;
+      if (img.classList.contains("mapart")) img.remove();
+      else if (img.matches(".rune, .face")) img.outerHTML = BLANK_RUNE;
       else img.replaceWith(Object.assign(document.createElement("span"), { className: "noicon", title: img.alt, textContent: img.alt }));
     },
     true,

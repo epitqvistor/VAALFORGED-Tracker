@@ -4,6 +4,12 @@ use rusqlite::{Connection, types::Value};
 use std::fs;
 use std::io::Write;
 
+/// Makes a history look like one of version 1.
+const TO_1: &str =
+    "alter table pickups drop column priced; drop table costs; alter table runs drop column opened; pragma user_version = 1";
+/// Comes before the others: what version 4 added.
+const TO_3: &str = "alter table runs drop column kills_normal; alter table runs drop column kills_magic;
+  alter table runs drop column kills_rare; alter table runs drop column kills_unique; alter table runs drop column gold; pragma user_version = 3;";
 const EVENING: &str = include_str!("../../../../fixtures/events/evening.jsonl");
 const RATES: &str = include_str!("../../../../fixtures/rates.json");
 pub(crate) const DAY1: &str = "events-2026-12-17.jsonl";
@@ -26,7 +32,8 @@ impl Desk {
     pub fn engine(&self) -> Engine {
         let dir = self.0.path();
         let data = GameData::open(&dir.join("client.db")).unwrap();
-        Engine::open(&dir.join("history.db"), &dir.join("events"), Prices::new(dir.join("rates.json")), data).unwrap()
+        let prices = Prices::new(dir.join("rates.json")).with_market(dir.join("market.json"));
+        Engine::open(&dir.join("history.db"), &dir.join("events"), prices, data).unwrap()
     }
 
     fn db(&self) -> Connection {
@@ -47,7 +54,7 @@ impl Desk {
 
     /// Everything that was found out, without the read position.
     fn dump(&self) -> String {
-        ["sessions", "runs", "visits", "pickups"]
+        ["sessions", "runs", "visits", "pickups", "costs"]
             .map(|t| format!("{t}\n{:#?}", self.rows(&format!("select * from {t} order by id"))))
             .join("\n")
     }
@@ -221,7 +228,7 @@ fn delete_removes_everything_below() {
     assert_eq!(desk.count("runs"), 6);
     e.end_session(END).unwrap();
     e.delete(1).unwrap();
-    assert_eq!(["sessions", "runs", "visits", "pickups"].map(|t| desk.count(t)), [0; 4]);
+    assert_eq!(["sessions", "runs", "visits", "pickups", "costs"].map(|t| desk.count(t)), [0; 5]);
 }
 
 #[test]
@@ -264,6 +271,99 @@ fn a_history_of_a_newer_version_is_refused() {
     assert!(matches!(opened, Err(EngineError::Newer)));
 }
 
+/// What version 0.1 wrote stays readable, with every value as it was.
+#[test]
+fn a_history_of_version_1_is_kept() {
+    let desk = played_live();
+    let before = desk.rows("select id, run, t, base, name, count, rarity, chaos, divine from pickups order by id");
+    desk.db().execute_batch(&[TO_3, TO_1].join("")).unwrap();
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    assert_eq!(desk.rows("select id, run, t, base, name, count, rarity, chaos, divine from pickups order by id"), before);
+    assert_eq!(desk.rows("select distinct priced from pickups"), [[Value::Null]]);
+    let copy = Connection::open(desk.0.path().join("history-v1.db")).unwrap();
+    assert_eq!(copy.query_row("select count(*) from pickups", [], |r| r.get::<_, i64>(0)).unwrap(), 9);
+    assert_eq!(copy.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0)).unwrap(), 1);
+    drop(e);
+    desk.engine(); // and opens again
+}
+
+#[test]
+fn a_history_of_version_2_is_kept() {
+    let desk = played_live();
+    let before = desk.rows("select id, name, completed from runs order by id");
+    desk.db()
+        .execute_batch(&[TO_3, "drop table costs; alter table runs drop column opened; pragma user_version = 2"].join(""))
+        .unwrap();
+    desk.engine().poll().unwrap();
+    assert_eq!(desk.rows("select id, name, completed from runs order by id"), before);
+    assert_eq!((desk.rows("select distinct opened from runs"), desk.count("costs")), (vec![vec![Value::Null]], 0));
+    assert!(desk.0.path().join("history-v2.db").exists());
+}
+
+#[test]
+fn a_history_of_version_3_is_kept() {
+    let desk = played_live();
+    let before = desk.rows("select id, name, opened from runs order by id");
+    desk.db().execute_batch(TO_3).unwrap();
+    desk.engine().poll().unwrap();
+    assert_eq!(desk.rows("select id, name, opened from runs order by id"), before);
+    assert_eq!(desk.rows("select distinct gold, kills_rare from runs"), [[Value::Null, Value::Null]]);
+    assert!(desk.0.path().join("history-v3.db").exists());
+}
+
+#[test]
+fn what_a_map_cost_is_stored_with_its_price() {
+    let desk = played_live();
+    let (text, real) = (|t: &str| Value::Text(t.into()), Value::Real);
+    assert_eq!(
+        desk.rows("select run, name, count, rolling, chaos, priced from costs order by id"),
+        [
+            [Value::Integer(2), text("Map (Tier 16)"), Value::Integer(1), Value::Integer(0), Value::Null, Value::Null],
+            [Value::Integer(2), text("Exalted Orb"), Value::Integer(2), Value::Integer(0), real(12.5), text("market")],
+            [Value::Integer(2), text("Orb of Alchemy"), Value::Integer(1), Value::Integer(1), Value::Null, Value::Null],
+            [Value::Integer(2), text("Chaos Orb"), Value::Integer(2), Value::Integer(1), real(1.0), text("market")],
+        ]
+    );
+    assert_eq!(desk.rows("select id from runs where opened is not null"), [[Value::Integer(2)]]);
+}
+
+#[test]
+fn a_broken_copy_of_version_1_is_replaced() {
+    let desk = played_live();
+    desk.db().execute_batch(&[TO_3, TO_1].join("")).unwrap();
+    let copy = desk.0.path().join("history-v1.db");
+    fs::write(&copy, "half a file").unwrap();
+    desk.engine();
+    let db = Connection::open(copy).unwrap();
+    assert_eq!(db.query_row("select count(*) from pickups", [], |r| r.get::<_, i64>(0)).unwrap(), 9);
+    assert!(!fs::read_dir(desk.0.path()).unwrap().flatten().any(|f| f.file_name().to_string_lossy().ends_with(".tmp")));
+}
+
+#[test]
+fn two_starts_at_once_bring_the_history_up_to_date_once() {
+    for _ in 0..10 {
+        let desk = played_live();
+        desk.db().execute_batch(&[TO_3, TO_1].join("")).unwrap();
+        // The second one finds the version changed between its look and its turn.
+        let path = desk.0.path().join("history.db");
+        let opened = std::thread::scope(|s| {
+            let both =
+                [s.spawn(|| crate::store::Store::open(&path).map(drop)), s.spawn(|| crate::store::Store::open(&path).map(drop))];
+            both.map(|t| t.join().unwrap())
+        });
+        assert!(opened.iter().all(Result::is_ok), "{opened:?}");
+    }
+}
+
+#[test]
+fn a_price_is_stored_with_how_sure_it_is() {
+    let desk = played_live();
+    let priced = |name: &str| desk.rows(&format!("select distinct priced from pickups where name = '{name}'"));
+    assert_eq!(priced("Divine Orb"), [[Value::Text("market".into())]]);
+    assert_eq!(priced("Headhunter"), [[Value::Null]]);
+}
+
 #[test]
 fn another_localexile_folder_does_not_count_old_events_twice() {
     let desk = played_live();
@@ -291,4 +391,47 @@ fn another_localexile_folder_does_not_count_old_events_twice() {
     drop(e);
     open(&desk.0.path().join("events")).poll().unwrap();
     assert_eq!(desk.count("runs"), 7, "back in the first folder nothing is new");
+}
+
+#[test]
+fn a_unique_without_a_price_gets_one_later() {
+    let desk = Desk::new();
+    let head = |e: &str, t: i64| {
+        format!(r#"{{"v":1,"e":"{e}","t":{},"character":"A","league":"S","area":"MapWorldsDunes","seed":1"#, START + t)
+    };
+    let found = |t, word: &str, name: &str, rarity: &str| {
+        format!(
+            r#"{},"base":"B{t}","name":"{name}","word":{word},"count":1,"rarity":"{rarity}","itemLevel":83,"identified":false,"prices":"current"}}"#,
+            head("pickup", t)
+        )
+    };
+    desk.write(
+        DAY1,
+        &format!(
+            "{},\"level\":83}}\n{}\n{}\n{}\n",
+            head("enter", 0),
+            found(1, "3900067093", "Leather Belt", "unique"),
+            found(2, "null", "Leather Belt", "unique"),
+            found(3, "null", "Leather Belt", "rare"),
+        ),
+    );
+    let mut engine = desk.engine();
+    engine.poll().unwrap();
+    let rows = || desk.rows("select name, chaos, priced from pickups order by id");
+    let none = |name: &str| vec![Value::Text(name.into()), Value::Null, Value::Null];
+    assert_eq!(rows(), [none("Headhunter"), none("Leather Belt"), none("Leather Belt")], "named though not identified");
+
+    let mut market = crate::market::Market::default();
+    let site = |url: &str| {
+        let hit = url.ends_with("league=Allflame&type=UniqueAccessory");
+        let page = if hit { r#"{"lines":[{"name":"Headhunter","chaosValue":50,"listingCount":99}]}"# } else { r#"{"lines":[]}"# };
+        Ok::<_, ()>(page.into())
+    };
+    market.renew(&["Allflame".into()], START, site).unwrap();
+    market.write(&desk.0.path().join("market.json")).unwrap();
+    engine.prices();
+    assert_eq!(engine.poll().unwrap().len(), 1, "the windows are told");
+    let priced = vec![Value::Text("Headhunter".into()), Value::Real(50.0), Value::Text("older".into())];
+    assert_eq!(rows(), [priced, none("Leather Belt"), none("Leather Belt")]);
+    assert!(engine.poll().unwrap().is_empty());
 }

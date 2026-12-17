@@ -1,5 +1,6 @@
 import type { AppState, FolderCheck, Notice } from "./api";
-import { esc, money, plural } from "./format";
+import { esc } from "./format";
+import { button, empty } from "./kit";
 
 export const folderProblem: Record<FolderCheck, string> = {
   ok: "",
@@ -7,23 +8,11 @@ export const folderProblem: Record<FolderCheck, string> = {
   missingClient: "This folder has no Client\\Bundles2.",
 };
 
-/** The window without a session: the first start, or between sessions. */
-export function idle(state: AppState, check: FolderCheck = "ok"): string {
-  const page = (head: string, text: string, action: string, label: string) =>
-    `<section class="idle"><h1 class="sc">${head}</h1><p>${esc(text)}</p><button class="cta" data-do="${action}">${label}</button></section>`;
-  if (state.setup.kind === "needsFolder") {
-    return page("Where is LocalExile?", folderProblem[check] || "Choose the folder that holds Client and data.", "folder", "Choose folder");
-  }
-  if (state.setup.kind === "failed") return page("LocalExile could not be read", state.setup.text, "folder", "Choose folder");
-  const last = state.lastSaved;
-  return page(
-    "No session running",
-    last
-      ? `Your last one is saved in History: ${plural(last.maps, "map")}, ${money(last.chaos, last.divine)}.`
-      : "Open a map to start your first session, or start one now.",
-    "start",
-    "Start session",
-  );
+/** The window before LocalExile is found. */
+export function setUp(state: AppState, check: FolderCheck = "ok"): string {
+  const choose = button("folder", "Choose folder", "forged");
+  if (state.setup.kind === "failed") return empty("LocalExile could not be read", esc(state.setup.text), choose);
+  return empty("Where is LocalExile?", esc(folderProblem[check] || "Choose the folder that holds Client and data."), choose);
 }
 
 export function notice(n: Notice): string {
@@ -34,4 +23,4 @@ export function notice(n: Notice): string {
 }
 
 export const question = (hoursAgo: number) =>
-  `<p>Your last map was ${hoursAgo} hours ago.</p> <button data-do="continue">Continue that session</button> <button data-do="separate">Keep the new one</button>`;
+  `<p>Your last map was ${hoursAgo} hours ago.</p>${button("continue", "Continue that session")}${button("separate", "Keep the new one", "quiet")}`;

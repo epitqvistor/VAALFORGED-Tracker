@@ -1,15 +1,16 @@
-#ov { position: absolute; inset: 0; text-shadow: 0 1px 3px #000; }
+#ov { isolation: isolate; position: absolute; inset: 0; font-size: 17px; text-shadow: 0 1px 3px #000; }
 .ov {
   position: absolute; left: 20px; right: 20px; top: 4px; height: 74px; isolation: isolate;
   display: grid; grid-template-columns: 1fr 74px 1fr; gap: 18px; align-items: center;
 }
+/* Between the rails are 39 px for the text. Only the medallion reaches over them. */
 .ov::before { content: ""; position: absolute; inset: -4px -6px; z-index: -1; background: var(--plate) center / 100% 100%; }
-.ov .t, .ov .v { font: 30px/1 Fontin, "Palatino Linotype", serif; }
+.ov .t, .ov .v { font: 23px/1 Fontin, "Palatino Linotype", serif; font-variant-numeric: tabular-nums; }
 .ov .t { text-align: right; }
-.ov .t small { display: block; margin-top: 3px; font-size: 15px; color: #d8cabd; }
-.ov .t .count { font-size: 26px; }
-.ov .v { display: flex; gap: 6px; align-items: center; color: var(--val); }
-.ov .v img { width: 32px; }
+.ov small { display: block; margin-top: 0; font-size: 13px; line-height: 1.05; white-space: nowrap; color: #d8cabd; }
+.ov .t .count { font-size: 22px; }
+.ov .sum { display: flex; gap: 6px; align-items: center; height: 23px; color: var(--val); }
+.ov .v img { width: 23px; }
 .med {
   position: relative; display: grid; place-items: center; overflow: hidden; width: 74px; height: 74px; border-radius: 50%;
   background: radial-gradient(circle at 50% 35%, var(--mid), #000 78%); box-shadow: 0 6px 16px #000;
@@ -19,25 +20,105 @@
   box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--rim), inset 0 3px 1px 3px rgba(255, 220, 170, .25);
 }
 .med .rune { width: 100%; transform: scale(1.4); }
+.med .face { width: 100%; height: 100%; object-fit: cover; }
 .med .norune { width: 70%; color: var(--rim); }
-.feed { position: absolute; left: 0; right: 0; top: 90px; display: flex; flex-direction: column; gap: 2px; align-items: center; }
+
+/* The panel of the expanded mode hangs under the band like a cloth: no box around it, only the rules between its rows. */
+.panel {
+  position: absolute; left: 44px; right: 44px; top: 76px; z-index: -1; padding: 12px 44px 6px;
+  /* The text stays off the fading edges. */
+  background: linear-gradient(90deg, transparent, rgba(8, 3, 3, .86) 34px calc(100% - 34px), transparent);
+}
+.panel::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--rim), transparent); }
+.panel > div { padding: 7px 0; }
+.panel > div + div { border-top: 1px solid; border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rim) 55%, transparent) 20% 80%, transparent) 1; }
+.panel small { font-size: 14px; color: #cdb5a8; white-space: nowrap; }
+.panel b { color: var(--val); }
+.nums { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nums small { display: block; line-height: 1.1; }
+.nums i { font-size: 14px; font-style: normal; color: #cdb5a8; }
+.prog { display: grid; gap: 3px; }
+.prog > div { display: grid; grid-template-columns: 38px 1fr 106px; gap: 10px; align-items: center; line-height: 1.15; }
+.prog small:last-child { text-align: right; }
+/* The middle of the bar is the average. */
+.track { position: relative; height: 5px; background: rgba(0, 0, 0, .7); box-shadow: 0 0 0 1px color-mix(in srgb, var(--rim) 60%, transparent); }
+.track::after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--tx); }
+.track i { display: block; height: 100%; background: color-mix(in srgb, var(--val) 62%, #000); transition: width .4s; }
+.over .track i { background: var(--val); }
+.cats { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 22px; font-size: 16px; white-space: nowrap; }
+.dear { display: grid; gap: 2px; font-size: 16px; }
+.dear span { display: flex; gap: 9px; align-items: center; min-height: 26px; line-height: 1.15; }
+.dear img { width: 26px; height: 26px; object-fit: contain; }
+/* A long name takes a second line; it is never cut. */
+.dear em { flex: 1; min-width: 0; font-style: normal; }
+.dear b { white-space: nowrap; }
+.dear .noicon { width: 26px; visibility: hidden; }
+
+.feed { position: absolute; left: 0; right: 0; top: var(--below, 90px); display: flex; flex-direction: column; gap: 2px; align-items: center; }
 .feed div, .move {
-  display: flex; gap: 8px; align-items: center; height: 34px; padding: 2px 44px; font-size: 17px; white-space: nowrap;
   background: linear-gradient(90deg, transparent, rgba(5, 2, 2, .78) 25%, rgba(5, 2, 2, .78) 75%, transparent);
+}
+.feed div {
+  display: flex; gap: 8px; align-items: center; max-width: 100%; min-height: 34px; padding: 2px 44px; line-height: 1.15;
   transition: opacity .8s; animation: drop .5s cubic-bezier(.2, .9, .25, 1);
 }
-.feed i { font-style: normal; color: var(--val); }
+.feed i { font-style: normal; white-space: nowrap; color: var(--val); }
 .feed .n1 { opacity: .85; }
 .feed .n2 { opacity: .65; }
 .feed .old { opacity: 0; }
 .feed .noicon { display: none; }
-.hit .med::after { animation: hit .9s ease-out; }
+.lit .med::after { animation: hit .9s ease-out; }
+.lit.rich .sum { animation: dear 1.6s ease-out; }
 .still * { animation: none !important; transition: none !important; }
-.move { position: absolute; left: 50%; top: 92px; translate: -50%; animation: none; }
-.move button { margin-left: 8px; color: var(--val); border-bottom: 1px solid currentColor; }
+
+.move { position: absolute; left: 50%; top: var(--below, 92px); display: grid; gap: 8px; justify-items: center; padding: 8px 60px 12px; translate: -50%; white-space: nowrap; }
+.move div { display: flex; gap: 16px; align-items: center; }
+.move span { display: flex; gap: 10px; align-items: center; color: #d8cabd; }
+.move button { height: 28px; padding: 0 12px; color: var(--tx); background: #100504; box-shadow: inset 0 0 0 1px var(--rim); }
+.move button:hover, .move .main { box-shadow: inset 0 0 0 1px var(--rimhi); }
+.move .main { background: rgba(var(--blood), .95); }
+.move span button { width: 28px; padding: 0; }
 .moving #ov { cursor: move; background: rgba(0, 0, 0, .35); box-shadow: inset 0 0 0 1px var(--rimhi); }
 @keyframes drop { from { opacity: 0; transform: translateY(-22px) scale(1.12); } }
 @keyframes hit {
   25% { box-shadow: inset 0 0 0 2px #000, inset 0 0 0 5px #fff0cf, inset 0 0 30px rgba(var(--glow), 1); }
 }
+@keyframes dear { 20% { filter: brightness(1.5) drop-shadow(0 0 12px rgba(var(--glow), 1)); } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* The count of kills, a window of its own: a short band, and under it a cloth with a portrait for each rarity. */
+.kills { --ring: var(--rim); position: absolute; inset: 0; isolation: isolate; font-variant-numeric: tabular-nums; }
+.kills header {
+  position: relative; height: 66px; display: grid; grid-template-columns: 1fr 62px 1fr; gap: 8px; align-items: center; padding: 0 48px;
+}
+/* The ends keep their shape, only the middle gives way. */
+.kills header::before {
+  content: ""; position: absolute; inset: -3px 0; z-index: -1; border: solid transparent; border-width: 0 80px;
+  border-image: var(--plate) 0 120 fill / 0 80px;
+}
+.kills header b { display: block; font-size: 18px; line-height: 1; }
+.kills header small { display: block; font-size: 11.5px; line-height: 1.05; white-space: nowrap; color: #d8cabd; }
+.kills header div:first-child { text-align: right; }
+.kills header div:last-child b { color: var(--val); }
+.kills .face {
+  position: relative; display: grid; place-items: center; overflow: hidden; width: 32px; height: 32px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--ring) 45%, #000), #050202 80%); box-shadow: 0 2px 6px #000;
+}
+.kills .face::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px #000, inset 0 0 0 2.5px var(--ring); }
+.kills .face img { width: 100%; filter: brightness(1.25); }
+.kills header .face { width: 62px; height: 62px; box-shadow: 0 5px 14px #000; }
+.kills header .face::after { box-shadow: inset 0 0 0 2px #000, inset 0 0 0 4px var(--rim), inset 0 3px 1px 3px rgba(255, 220, 170, .25); }
+.kills header .face img { width: 76%; }
+.kills table {
+  position: absolute; left: 22px; right: 22px; top: 60px; bottom: 0; z-index: -2; width: calc(100% - 44px); padding: 8px 24px 6px; border-spacing: 0;
+  background: linear-gradient(90deg, transparent, rgba(8, 3, 3, .86) 20px calc(100% - 20px), transparent);
+}
+.kills table::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--rim), transparent); }
+.kills th { font-weight: 400; text-align: left; }
+.kills tbody th { display: flex; gap: 9px; align-items: center; height: 36px; }
+.kills td, .kills thead th + th { width: 62px; text-align: right; }
+.kills thead th { height: 18px; font-size: 13px; color: #cdb5a8; }
+.kills .r-normal { --ring: #a79f95; color: #e6e0d6; }
+.kills .r-magic { --ring: #6f6fe0; color: #9a9aff; }
+.kills .r-rare { --ring: #c9b93a; color: #ffff77; }
+.kills .r-unique { --ring: #c2612a; color: #e08a4c; }

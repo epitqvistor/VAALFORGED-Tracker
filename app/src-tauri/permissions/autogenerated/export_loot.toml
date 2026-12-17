@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-loot"
+description = "Enables the export_loot command without any pre-configured scope."
+commands.allow = ["export_loot"]
+
+[[permission]]
+identifier = "deny-export-loot"
+description = "Denies the export_loot command without any pre-configured scope."
+commands.deny = ["export_loot"]

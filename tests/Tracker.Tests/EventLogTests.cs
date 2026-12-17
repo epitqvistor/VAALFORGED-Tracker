@@ -27,8 +27,33 @@ public sealed class EventLogTests : IDisposable
             At(TrackerKind.Completed, 1797469500000),
             At(TrackerKind.Alive, 1797469530000),
             At(TrackerKind.Leave, 1797469560000, why: "left the area"),
+            new(TrackerKind.Craft, 1797469570000, "Ash", "Standard", "Hideout1", 1)
+            {
+                Craft = new("a1", "b2", "Metadata/Items/Currency/CurrencyRerollRare", "Chaos Orb", "current"),
+            },
+            new(TrackerKind.Open, 1797469580000, "Ash", "Standard", "Hideout1", 1)
+            {
+                Open = new("MapWorldsDunes", "current", 96, 45, 32,
+                    new("b2", "Metadata/Items/Maps/MapKeyTier16", "Map (Tier 16)", "rare", 20, 12, true),
+                    [new("MapMonsterLife3", [("map_monsters_life_+%", 40), ("map_item_drop_quantity_+%", 13)])],
+                    SpentInfo.Counted(
+                    [
+                        ("Metadata/Items/Maps/MapKeyTier16", "Map (Tier 16)"),
+                        ("Metadata/Items/Scarabs/ScarabMapsNew1", "Cartography Scarab"),
+                        ("Metadata/Items/Scarabs/ScarabMapsNew1", "Cartography Scarab"),
+                    ])),
+            },
+            At(TrackerKind.Tally, 1797469590000) with { Tally = new(41, 12, 3, 1, 1250) },
         ];
         Assert.Equal(File.ReadAllLines(Fixture()), events.Select(e => e.ToJson()));
+    }
+
+    [Fact]
+    public void A_set_of_fragments_opens_an_area_without_a_map()
+    {
+        var open = new OpenInfo("MapWorldsShapersRealm", "standard", 0, 0, 0, null, [], SpentInfo.Counted([("F", "Fragment")]));
+        string json = new TrackerEvent(TrackerKind.Open, 1, "Ash", "Standard", "Hideout1", 1) { Open = open }.ToJson();
+        Assert.Contains("\"map\":null,\"mods\":[],\"spent\":[{\"base\":\"F\",\"name\":\"Fragment\",\"count\":1}]", json);
     }
 
     [Fact]

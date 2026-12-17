@@ -10,6 +10,8 @@
     "core:event:allow-unlisten",
     "core:window:allow-start-dragging",
     "allow-overlay-ready",
-    "allow-finish-moving"
+    "allow-finish-moving",
+    "allow-overlay-height",
+    "allow-change-overlay"
   ]
 }

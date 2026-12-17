@@ -11,19 +11,36 @@
     "best": {
       "at": 130,
       "base": "Metadata/Items/Currency/CurrencyModValues",
+      "category": "currency",
       "chaos": 368.4,
       "count": 1,
       "icon": "Art/2DItems/Currency/CurrencyModValues.dds",
       "name": "Divine Orb",
-      "t": 1797469374000
+      "rarity": "normal",
+      "t": 1797469374000,
+      "worth": "market"
     },
     "chaos": 387.25999999999993,
+    "completed": 4,
+    "cost": 27.0,
+    "costed": 1,
     "divine": 368.4,
+    "ended": 1797470597000,
     "id": 1,
+    "items": 9,
     "maps": 6,
     "name": null,
     "perHour": null,
     "seconds": 584,
+    "split": [
+      387.25999999999993,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
     "started": 1797469244000
   }
 ]

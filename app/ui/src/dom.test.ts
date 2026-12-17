@@ -35,3 +35,19 @@ test("what someone is typing is left alone", () => {
   morph(el, `<input value="old"><p>more</p>`);
   expect(el.querySelector("input")!.value).toBe("typed");
 });
+
+test("a switch used by hand still follows the settings", () => {
+  const el = root(`<input type="checkbox" checked>`);
+  const box = el.querySelector("input")!;
+  box.checked = false;
+  morph(el, `<input type="checkbox" checked>`);
+  expect(box.checked).toBe(true);
+});
+
+test("two lines of one name stay two lines", () => {
+  const el = document.createElement("ol");
+  const two = `<li data-k="a">1</li><li data-k="a">2</li>`;
+  morph(el, two);
+  morph(el, two);
+  expect(el.children).toHaveLength(2);
+});

@@ -1,0 +1,134 @@
+{
+  "divine": 368.4,
+  "maps": 6,
+  "market": 387.25999999999993,
+  "older": 0.0,
+  "rows": [
+    {
+      "base": "Metadata/Items/Currency/CurrencyModValues",
+      "category": "currency",
+      "chaos": 368.4,
+      "count": 1,
+      "icon": "Art/2DItems/Currency/CurrencyModValues.dds",
+      "last": 1797469374000,
+      "maps": 1,
+      "name": "Divine Orb",
+      "now": 368.4,
+      "picks": 1,
+      "rarity": "normal",
+      "trend": [
+        350.0,
+        366.0,
+        368.4
+      ],
+      "unit": 368.4,
+      "worth": "market"
+    },
+    {
+      "base": "Metadata/Items/Currency/CurrencyAddModToRare",
+      "category": "currency",
+      "chaos": 12.5,
+      "count": 1,
+      "icon": null,
+      "last": 1797469468000,
+      "maps": 1,
+      "name": "Exalted Orb",
+      "now": 12.5,
+      "picks": 1,
+      "rarity": "normal",
+      "trend": [
+        12.5
+      ],
+      "unit": 12.5,
+      "worth": "market"
+    },
+    {
+      "base": "Metadata/Items/Currency/CurrencyRerollRare",
+      "category": "currency",
+      "chaos": 5.0,
+      "count": 5,
+      "icon": null,
+      "last": 1797469982000,
+      "maps": 2,
+      "name": "Chaos Orb",
+      "now": 1.0,
+      "picks": 2,
+      "rarity": "normal",
+      "trend": [
+        1.0
+      ],
+      "unit": 1.0,
+      "worth": "market"
+    },
+    {
+      "base": "Metadata/Items/Currency/CurrencyRerollSocketLinks",
+      "category": "currency",
+      "chaos": 1.3599999999999999,
+      "count": 17,
+      "icon": null,
+      "last": 1797470090000,
+      "maps": 2,
+      "name": "Orb of Fusing",
+      "now": 0.08,
+      "picks": 2,
+      "rarity": "normal",
+      "trend": [
+        0.09,
+        0.08
+      ],
+      "unit": 0.08,
+      "worth": "market"
+    },
+    {
+      "base": "Metadata/Items/Belts/Belt3",
+      "category": "unique",
+      "chaos": null,
+      "count": 1,
+      "icon": "Art/2DItems/Belts/Belt3.dds",
+      "last": 1797469551000,
+      "maps": 1,
+      "name": "Headhunter",
+      "now": null,
+      "picks": 1,
+      "rarity": "unique",
+      "trend": [],
+      "unit": null,
+      "worth": "untraded"
+    },
+    {
+      "base": "Metadata/Items/Rings/Ring9",
+      "category": "rare",
+      "chaos": null,
+      "count": 1,
+      "icon": null,
+      "last": 1797469643000,
+      "maps": 1,
+      "name": "Two-Stone Ring",
+      "now": null,
+      "picks": 1,
+      "rarity": "rare",
+      "trend": [],
+      "unit": null,
+      "worth": "untraded"
+    },
+    {
+      "base": "Metadata/Items/Currency/Mods/some-mod/Orb",
+      "category": "currency",
+      "chaos": null,
+      "count": 1,
+      "icon": null,
+      "last": 1797470530000,
+      "maps": 1,
+      "name": "Vaalforged Orb",
+      "now": null,
+      "picks": 1,
+      "rarity": "normal",
+      "trend": [],
+      "unit": null,
+      "worth": "untraded"
+    }
+  ],
+  "seconds": 584,
+  "unpriced": 0,
+  "untraded": 3
+}
