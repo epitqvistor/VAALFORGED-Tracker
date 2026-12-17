@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- The overlay's band no longer falls apart for a moment when you pick up something valuable.
+- The same items are one line in a session's and a map's loot. "Every pickup" lists them one by one, as before.
+
 ## 0.2.0
 
 - New window with eight pages: Overview, Session, Maps, Loot, Stash, Economy, History and Settings.

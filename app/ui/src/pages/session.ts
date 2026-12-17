@@ -18,7 +18,8 @@ export class SessionDetail {
   private query = "";
   private only: Category | null = null;
   private valuable = false;
-  private grouped = false;
+  /** Each pickup in a line of its own, not one line for all of a kind. */
+  private single = false;
   private sort: Sort = { key: "total", down: true };
   private limit = PAGE;
 
@@ -57,10 +58,11 @@ export class SessionDetail {
     const present = CATEGORIES.filter((c) => all.some((d) => d.category === c.id));
     const words = this.query.toLowerCase();
     let rows = all.filter(
-      (d) => (!this.only || d.category === this.only) && (!this.valuable || (d.chaos ?? 0) >= from) && (!words || d.name.toLowerCase().includes(words)),
+      (d) => (!this.only || d.category === this.only) && (!words || d.name.toLowerCase().includes(words)),
     );
-    if (this.grouped) rows = merged(rows).map((d, n) => ({ ...d, map: "", n }));
-    const cols = lootColumns(s.divine, { map: maps.length > 1 && !this.grouped, t: !this.grouped });
+    if (!this.single) rows = merged(rows).map((d, n) => ({ ...d, map: "", n }));
+    if (this.valuable) rows = rows.filter((d) => (d.chaos ?? 0) >= from);
+    const cols = lootColumns(s.divine, { map: maps.length > 1 && this.single, t: this.single ? "Picked up" : "Last found" });
     const chips = `<div class="chips" role="group" aria-label="Category"><button data-do="cat" data-id="" aria-pressed="${!this.only}">All</button>${present
       .map((c) => `<button data-do="cat" data-id="${c.id}" aria-pressed="${this.only === c.id}">${c.short ?? c.label}</button>`)
       .join("")}</div>`;
@@ -68,10 +70,10 @@ export class SessionDetail {
       const live = maps.some((m) => m.live);
       return empty(live || s.running ? "Nothing picked up yet" : "Nothing picked up", live ? "Items you pick up in this map appear here at once." : "No item was picked up here.");
     }
-    return `<div class="bar" data-k="bar">${search("query", this.query, "Find an item")}${chips}<span class="space"></span><span class="row">${toggle("valuable", `From ${money(from, null)}`, this.valuable)}${toggle("grouped", "Grouped", this.grouped)}</span></div>
+    return `<div class="bar" data-k="bar">${search("query", this.query, "Find an item")}${chips}<span class="space"></span><span class="row">${toggle("valuable", `From ${money(from, null)}`, this.valuable)}${toggle("single", "Every pickup", this.single)}</span></div>
       ${table({
         id: `loot-${this.chosen}`, columns: cols, rows, sort: this.sort, limit: this.limit,
-        key: (d) => (this.grouped ? d.base + d.name + d.rarity : d.n),
+        key: (d) => (this.single ? d.n : `${d.base}\n${d.name}\n${d.rarity}`),
         cls: (d) => ((d.chaos ?? 0) >= from ? "dear" : ""),
       })}`;
   }
@@ -119,7 +121,7 @@ export class SessionDetail {
   input(c: HTMLInputElement | HTMLSelectElement): void {
     if (c.dataset.in === "query") this.query = c.value.trim();
     if (c.dataset.in === "valuable") this.valuable = (c as HTMLInputElement).checked;
-    if (c.dataset.in === "grouped") this.grouped = (c as HTMLInputElement).checked;
+    if (c.dataset.in === "single") this.single = (c as HTMLInputElement).checked;
     this.limit = PAGE;
     this.app.redraw();
   }
@@ -130,7 +132,7 @@ const against = (chaos: number, average: number) => {
   return `, ${part >= 1.95 ? `${part >= 10 ? Math.round(part) : part.toFixed(1)} times the average map` : `${percent(part)} of an average map`}`;
 };
 
-export function lootColumns(divine: number | null, { map, t }: { map: boolean; t: boolean }): Column<Row>[] {
+export function lootColumns(divine: number | null, { map, t }: { map: boolean; t: string }): Column<Row>[] {
   const each = (d: Row) => (d.chaos === null ? null : d.chaos / (d.priced ?? d.count));
   return [
     { key: "name", label: "Item", cell: itemName, by: (d) => d.name, cls: "wide" },
@@ -139,7 +141,7 @@ export function lootColumns(divine: number | null, { map, t }: { map: boolean; t
     { key: "each", label: "Each", num: true, cell: (d) => (d.chaos === null ? "" : money(each(d), divine)), by: each, cls: "soft c-each" },
     { key: "total", label: "Total", num: true, cell: (d) => value(d.chaos, divine, d.worth), by: (d) => d.chaos },
     ...(map ? [{ key: "map", label: "Map", cell: (d: Row) => esc(d.map), by: (d: Row) => d.map, cls: "soft c-map" }] : []),
-    ...(t ? [{ key: "t", label: "Picked up", num: true, cell: (d: Row) => time(d.t), by: (d: Row) => d.t, cls: "soft" }] : []),
+    { key: "t", label: t, num: true, cell: (d) => time(d.t), by: (d) => d.t, cls: "soft" },
   ];
 }
 

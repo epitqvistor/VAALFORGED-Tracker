@@ -102,14 +102,26 @@ test("a session: all maps, one map, and only what was searched for", async () =>
   expect(texts(".nothing")).toEqual(["Nothing matches."]);
 });
 
-test("the same items can be put together", () => {
+test("the same items are one line, and every pickup its own when asked for", () => {
   const detail = new SessionDetail(ctx.app);
-  const box = Object.assign(document.createElement("input"), { type: "checkbox", checked: true });
-  box.dataset.in = "grouped";
-  detail.input(box);
-  shown(() => detail.html({ ...view, maps: [map(1, 60, [drop("Chaos Orb", 5, 5), drop("Chaos Orb", 2, 2)])] }));
-  expect(document.querySelectorAll("tbody tr").length).toBe(1);
-  expect(document.querySelector("tbody tr")!.textContent).toContain("7");
+  const s = { ...view, maps: [map(1, 60, [drop("Chaos Orb", 15, 15), drop("Chaos Orb", 12, 12)])] };
+  const draw = () => shown(() => detail.html(s));
+  const check = (id: string, checked: boolean) => {
+    const box = Object.assign(document.createElement("input"), { type: "checkbox", checked });
+    box.dataset.in = id;
+    detail.input(box);
+    draw();
+  };
+  draw();
+  expect(texts("tbody tr").length).toBe(1);
+  expect(texts("tbody td.num")).toEqual(expect.arrayContaining(["27", "27 c"]));
+  expect(texts("thead th").at(-1)).toBe("Last found");
+  check("valuable", true);
+  expect(texts("tbody tr").length, "27 c together").toBe(1);
+  check("single", true);
+  expect(texts("tbody tr").length, "neither is worth 20 c").toBe(0);
+  check("valuable", false);
+  expect(texts("tbody tr").length).toBe(2);
 });
 
 test("ending a session is asked about first, unless it is empty", async () => {

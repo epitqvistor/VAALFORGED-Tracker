@@ -39,6 +39,14 @@ export function overlayHtml(view: OverlayView | null, now: number, late: number,
     ${expanded ? panel(v, on, look.parts) : ""}${look.moving ? moving(look) : look.parts.feed ? feed(v, now, look.valuableOnly) : ""}`;
 }
 
+/** Lights the band up for a pickup, more for a valuable one. Starts again when it is still lit. */
+export function flash(root: HTMLElement, rich: boolean): void {
+  root.classList.remove("lit", "rich");
+  void root.offsetWidth;
+  root.classList.add("lit");
+  root.classList.toggle("rich", rich);
+}
+
 /** Under the band: the session, this map against the others, what it gave. */
 function panel(v: OverlayView, on: number, parts: OverlayParts): string {
   const { session: s, divine } = v;

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import type { Drop, OverlayView } from "./api";
+import { morph } from "./dom";
 import { drop as piece } from "./fake";
-import { type Look, overlayHtml } from "./overlay-view";
+import { flash, type Look, overlayHtml } from "./overlay-view";
 
 const drop = (t: number, name: string, chaos: number | null = 2): Drop => piece(name, 2, chaos, { t });
 const view: OverlayView = {
@@ -90,4 +91,22 @@ test("expanded: past maps without any price have no average value", () => {
   const el = show({ ...view, session: { ...view.session, average: { chaos: null, seconds: 450 } } }, 10_000, 0, { mode: "expanded" });
   expect(el.textContent).not.toMatch(/-0|average 0 c|average No price/);
   expect(el.textContent).toContain("average 7:30");
+});
+
+test("a pickup flashes the overlay, whose layout knows nothing of it", () => {
+  const root = document.createElement("div");
+  const draw = () => morph(root, overlayHtml(view, 10_000, 0, look));
+  draw();
+  const before = root.innerHTML;
+  flash(root, true);
+  expect(root.innerHTML, "nothing inside changes").toBe(before);
+  const marks = [...root.classList];
+  expect(marks).toHaveLength(2);
+  draw();
+  expect([...root.classList], "the next drawing does not cut it short").toEqual(marks);
+  // Only together, and only to animate: once such a mark was also the name of a list, and the band was laid out like one.
+  const all = show(view, 10_000, 0, { mode: "expanded" });
+  for (const m of marks) expect(all.querySelector(`.${m}`), m).toBeNull();
+  flash(root, false);
+  expect(root.classList).toHaveLength(1);
 });

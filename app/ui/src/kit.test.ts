@@ -52,7 +52,7 @@ test("value by category, in their order", () => {
 
 test("one of them costs what the priced ones cost, not less for those without a price", () => {
   const [orbs] = merged([drop("Exalted Orb", 3, null), drop("Exalted Orb", 1, 12)]);
-  const each = lootColumns(null, { map: false, t: false }).find((c) => c.key === "each")!;
+  const each = lootColumns(null, { map: false, t: "" }).find((c) => c.key === "each")!;
   expect([orbs!.count, orbs!.chaos]).toEqual([4, 12]);
   expect(each.cell({ ...orbs!, map: "", n: 0 })).toBe("12 c");
 });

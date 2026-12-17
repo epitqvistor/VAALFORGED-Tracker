@@ -5,7 +5,7 @@ import type { Currency, OverlayView, Theme } from "./api";
 import "./base.css";
 import { $, morph, watchMissingPictures } from "./dom";
 import { setCurrency } from "./format";
-import { type Look, overlayHtml } from "./overlay-view";
+import { flash, type Look, overlayHtml } from "./overlay-view";
 import "./overlay.css";
 
 interface Page extends Look {
@@ -54,12 +54,7 @@ await listen<Page>("overlay", ({ payload }) => {
   const last = page.view?.recent[0]?.t ?? 0;
   draw();
   if (last > newest && Date.now() - last < 2000) {
-    const ring = root.querySelector<HTMLElement>(".ov");
-    const dear = (page.view?.recent[0]?.chaos ?? 0) >= page.valuableFrom;
-    ring?.classList.remove("hit", "dear");
-    void ring?.offsetWidth; // starts the flash again
-    ring?.classList.add("hit");
-    ring?.classList.toggle("dear", dear);
+    flash(root, (page.view?.recent[0]?.chaos ?? 0) >= page.valuableFrom);
   }
   newest = last;
 });
