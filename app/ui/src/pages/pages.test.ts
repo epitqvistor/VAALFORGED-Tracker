@@ -159,7 +159,7 @@ test("the chosen map shows its painting; a map without one, or a game without it
   const p = await open(mapsPage(ctx.app));
   const name = document.querySelector(".sidepane h2")!.textContent!;
   const art = document.querySelector<HTMLImageElement>(".sidepane .mapart");
-  expect(art?.src).toBe(`http://art.localhost/card/${PAINTINGS[name]}`);
+  expect(art?.src.split("?")[0]).toBe(`http://art.localhost/card/${PAINTINGS[name]}`);
   expect(painting("Nowhere")).toBe("");
   watchMissingPictures();
   art!.dispatchEvent(new Event("error"));

@@ -777,7 +777,7 @@ fn map_view(
                 worth: Worth::of(p.chaos.and(p.priced.or(Some(Priced::Older))), data.traded(&p.base)),
                 base: p.base.clone(),
                 name: p.name.clone(),
-                icon: data.icon(&p.base).map(Into::into),
+                icon: data.icon(&p.base, &p.name, p.rarity).map(Into::into),
                 count: p.count,
                 chaos: p.chaos.map(|c| c * f64::from(p.count)),
             }
@@ -805,7 +805,7 @@ fn map_view(
 
 fn cost(data: &GameData, c: CostRow) -> Cost {
     Cost {
-        icon: data.icon(&c.base).map(Into::into),
+        icon: data.icon(&c.base, "", Rarity::Normal).map(Into::into),
         category: data.category(&c.base, Rarity::Normal),
         chaos: c.chaos.map(|each| each * f64::from(c.count)),
         worth: Worth::of(c.priced, data.traded(&c.base)),

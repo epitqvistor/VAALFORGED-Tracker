@@ -110,7 +110,7 @@ fn read(path: &Path, data: &GameData, prices: &Prices, now: i64) -> Option<Stash
         let what = What { base: &i.base, name: &name, unique: i.rarity == Rarity::Unique };
         let price = prices.price(what, file.prices, now);
         StashRow {
-            icon: data.icon(&i.base).map(Into::into),
+            icon: data.icon(&i.base, &name, i.rarity).map(Into::into),
             category: data.category(&i.base, i.rarity),
             worth: Worth::of(price.map(|p| p.priced), data.traded(&i.base)),
             unit: price.map(|p| p.chaos),

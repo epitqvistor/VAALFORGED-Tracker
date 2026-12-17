@@ -105,6 +105,19 @@ pub(crate) fn picture(game: &Bundles, path: &str) -> Option<RgbaImage> {
     decode_dds(&game.read(path).ok()??).ok()
 }
 
+/// A gem or a flask: three layers side by side, a column apart, the front one first. Others are one picture and stay as they are.
+pub(crate) fn stacked(img: RgbaImage) -> RgbaImage {
+    const WIDTH: u32 = 78;
+    if img.width() != 3 * WIDTH + 2 {
+        return img;
+    }
+    let layer = |n: u32| imageops::crop_imm(&img, n * (WIDTH + 1), 0, WIDTH, img.height()).to_image();
+    let mut whole = layer(2);
+    imageops::overlay(&mut whole, &layer(1), 0, 0);
+    imageops::overlay(&mut whole, &layer(0), 0, 0);
+    whole
+}
+
 /// Without the empty rows and columns around it.
 fn trim(img: &RgbaImage) -> RgbaImage {
     let filled = || img.enumerate_pixels().filter(|(_, _, p)| p.0[3] > 0);
@@ -121,6 +134,21 @@ fn byte(c: f32) -> u8 {
 mod tests {
     use super::*;
     use image::Rgba;
+
+    #[test]
+    fn layers_are_put_on_each_other() {
+        let mut img = RgbaImage::new(236, 4);
+        for (n, colour) in [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]].into_iter().enumerate() {
+            for x in 0..78 - 20 * (2 - n as u32) {
+                img.put_pixel(n as u32 * 79 + x, 1, Rgba(colour));
+            }
+        }
+        let whole = stacked(img);
+        assert_eq!(whole.dimensions(), (78, 4));
+        let at = |x| whole.get_pixel(x, 1).0;
+        assert_eq!([at(0), at(45), at(70)], [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255]]);
+        assert_eq!(stacked(RgbaImage::new(80, 80)).dimensions(), (80, 80));
+    }
 
     fn one(pixel: [u8; 4], theme: Theme) -> [u8; 4] {
         let mut img = RgbaImage::from_pixel(1, 1, Rgba(pixel));

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- Uniques show their own picture instead of the one of their base type.
+- Skill gems and flasks are put together as in the game.
+- Maps have their background, not only the number of the tier.
+- Needs version 0.5.0 of the mod, as before.
+
 ## 0.6.0
 
 - The tracker updates itself: a message at the start tells of a newer version, and one click downloads and installs it.

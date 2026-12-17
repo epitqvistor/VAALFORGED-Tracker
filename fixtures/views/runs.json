@@ -51,7 +51,7 @@
         "category": "map",
         "chaos": null,
         "count": 1,
-        "icon": null,
+        "icon": "Art/2DItems/Maps/MapNumbers16.dds+Art/Base25.dds",
         "name": "Map (Tier 16)",
         "rolling": false,
         "worth": "untraded"
