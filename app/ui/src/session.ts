@@ -37,20 +37,20 @@ export function unpricedText({ uniques, rares, other }: MapView["unpriced"]): st
 
 /** The map worth the most; of equals, the first. */
 export const dearest = (s: SessionView): number | null =>
-  s.maps.reduce<MapView | null>((best, m) => (best && best.chaos >= m.chaos ? best : m), null)?.id ?? null;
+  s.maps.reduce<MapView | null>((best, m) => (best && (best.chaos ?? 0) >= (m.chaos ?? 0) ? best : m), null)?.id ?? null;
 
 function hero(s: SessionView, { actions = "", heading, asks }: Extras): string {
   const worth = total(s.chaos, s.divine);
   const name = s.running && !s.name ? startedText(s.started) : title(s);
   return `<section class="hero">
     ${heading ?? `<h1 title="${esc(name)}">${esc(name)}</h1>`}
-    <div class="total sc">${worth.text}${orb(worth.orb)}</div>
+    <div class="total sc${worth.orb ? "" : " none"}">${worth.text}${orb(worth.orb)}</div>
     ${
       asks
         ? `<p><b>${s.maps.length}</b> ${s.maps.length === 1 ? "map" : "maps"}</p><p class="ask">${asks}</p>`
         : s.maps.length
         ? `<p><b>${s.maps.length}</b> ${s.maps.length === 1 ? "map" : "maps"}, <b>${clock(s.seconds / s.maps.length)}</b> on average</p>
-           <p>${s.perHour === null ? "Hourly value after 10 minutes in maps" : `<b>${money(s.perHour, s.divine)}</b> per hour in maps`}</p>`
+           <p>${s.chaos === null ? "" : s.perHour === null ? "Hourly value after 10 minutes in maps" : `<b>${money(s.perHour, s.divine)}</b> per hour in maps`}</p>`
         : `<p>No maps yet</p>`
     }
     <div class="acts">${actions}</div>
@@ -122,7 +122,7 @@ export function renderSession(root: HTMLElement, s: SessionView, selectedMapId: 
     ? `<section class="det"><div class="run">
         <h2 class="sc" title="${esc(m.name)}">${esc(m.name)}</h2>
         <p class="sub"><b>${clock(m.seconds)}</b> in map, <b>${money(m.chaos, s.divine)}</b></p>
-        ${m.drops.length ? plot(m, height) : `<p class="np">Nothing picked up${m.live ? " yet" : ""}.</p>`}
+        ${m.drops.length ? (m.chaos === null ? "" : plot(m, height)) : `<p class="np">Nothing picked up${m.live ? " yet" : ""}.</p>`}
       </div>${tiles(m, s, rows)}</section>`
     : `<section class="det"><p class="np">${s.running ? "Enter a map and its loot shows up here." : "Enter a map before ending a session and it shows up here."}</p></section>`;
   morph(

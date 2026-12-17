@@ -23,7 +23,7 @@ pub struct GameData {
 
 impl GameData {
     pub fn open(client_db: &Path) -> Result<GameData, DataError> {
-        let db = Connection::open_with_flags(client_db, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let db = open_untouched(client_db)?;
         let mut areas: HashMap<String, Area> = HashMap::new();
         let mut rows = db.prepare(
             "select w.Id, w.Name, w.IsTown or w.IsHideout, w.IsMapArea, nullif(a.Node_DDSFile, '')
@@ -74,6 +74,23 @@ impl Areas for GameData {
     fn kind(&self, area: &str) -> AreaKind {
         self.areas.get(area).map_or(AreaKind::Other, |a| a.kind)
     }
+}
+
+/// LocalExile keeps the file in WAL mode, in which SQLite makes two files beside it even to read. Those are there already
+/// while the server runs; without them the file is read as one that nobody changes, so that nothing is left in the folder.
+fn open_untouched(path: &Path) -> rusqlite::Result<Connection> {
+    let beside = |end: &str| {
+        let mut name = path.as_os_str().to_owned();
+        name.push(end);
+        Path::new(&name).exists()
+    };
+    if beside("-shm") && beside("-wal") {
+        return Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY);
+    }
+    let name = path.to_string_lossy().replace('\\', "/").replace('%', "%25").replace('#', "%23").replace('?', "%3f");
+    // A drive's path needs the slash in front; a network path has its own.
+    let uri = format!("file://{}{name}?immutable=1", if name.starts_with("//") { "" } else { "/" });
+    Connection::open_with_flags(uri, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI)
 }
 
 fn flag(row: &rusqlite::Row, column: usize) -> rusqlite::Result<bool> {
@@ -155,6 +172,34 @@ mod tests {
         assert_eq!(d.icon("Metadata/Items/Mods/added-by-a-mod"), None);
         assert_eq!(d.word(3900067093), Some("Headhunter"));
         assert_eq!(d.word(1), None);
+    }
+
+    /// LocalExile keeps it in WAL mode, where even a read-only connection makes files beside it.
+    #[test]
+    fn reading_leaves_nothing_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("100% #1 Łódź?".replace('?', ""));
+        std::fs::create_dir(&folder).unwrap();
+        let path = folder.join("client.db");
+        fixture::write(&path);
+        let db = Connection::open(&path).unwrap();
+        db.pragma_update(None, "journal_mode", "wal").unwrap();
+        drop(db);
+        let files = || std::fs::read_dir(&folder).unwrap().map(|f| f.unwrap().file_name()).collect::<Vec<_>>();
+        assert_eq!(files(), ["client.db"]);
+        assert_eq!(GameData::open(&path).unwrap().area_name("MapWorldsDunes"), Some("Dunes"));
+        assert_eq!(files(), ["client.db"]);
+    }
+
+    #[test]
+    fn what_a_running_server_just_wrote_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("client.db");
+        let db = Connection::open(&path).unwrap();
+        db.pragma_update(None, "journal_mode", "wal").unwrap();
+        fixture::write(&path);
+        assert_eq!(GameData::open(&path).unwrap().area_name("MapWorldsDunes"), Some("Dunes"));
+        drop(db);
     }
 
     #[test]

@@ -2,14 +2,16 @@ const number = (x: number, digits: number) =>
   x.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 /** From 1 Divine Orb up in div, below in c. */
-export function money(chaos: number, divine: number | null): string {
+export function money(chaos: number | null, divine: number | null): string {
+  if (chaos === null) return "No price";
   if (divine && chaos >= divine) return `${number(chaos / divine, 1)} div`;
   if (chaos > 0 && chaos < 0.05) return "<0.1 c";
   return `${number(chaos, chaos === 0 || chaos >= 9.95 ? 0 : 1)} c`;
 }
 
 /** A large total: its number and the orb to show beside it. */
-export function total(chaos: number, divine: number | null): { text: string; orb: "div" | "c" } {
+export function total(chaos: number | null, divine: number | null): { text: string; orb: "div" | "c" | null } {
+  if (chaos === null) return { text: "No price", orb: null };
   return divine && chaos >= divine ? { text: number(chaos / divine, 1), orb: "div" } : { text: number(chaos, 0), orb: "c" };
 }
 

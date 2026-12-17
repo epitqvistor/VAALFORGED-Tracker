@@ -18,7 +18,8 @@ pub struct SessionView {
     pub name: Option<String>,
     pub started: i64,
     pub running: bool,
-    pub chaos: f64,
+    /// `None`: there is loot, and none of it has a price. The same in the other views.
+    pub chaos: Option<f64>,
     /// A Divine Orb in Chaos Orbs.
     pub divine: Option<f64>,
     pub seconds: i64,
@@ -45,7 +46,7 @@ pub struct MapView {
     /// The player is inside and the clock runs.
     pub live: bool,
     pub completed: bool,
-    pub chaos: f64,
+    pub chaos: Option<f64>,
     pub drops: Vec<Drop>,
     pub unpriced: Unpriced,
 }
@@ -79,7 +80,7 @@ pub struct HistoryRow {
     pub started: i64,
     pub maps: usize,
     pub seconds: i64,
-    pub chaos: f64,
+    pub chaos: Option<f64>,
     pub divine: Option<f64>,
     pub per_hour: Option<f64>,
     pub best: Option<Drop>,
@@ -96,7 +97,7 @@ pub struct OverlayView {
     pub rune: Option<String>,
     pub seconds: i64,
     pub ticking: bool,
-    pub chaos: f64,
+    pub chaos: Option<f64>,
     pub divine: Option<f64>,
     pub maps: usize,
     /// The last three pickups, newest first.
@@ -142,7 +143,7 @@ fn history_row(store: &Store, data: &GameData, row: SessionRow, divine_now: Opti
         divine: s.divine,
         per_hour: s.per_hour,
         best: s.best,
-        bars: s.maps.iter().map(|m| m.chaos).collect(),
+        bars: s.maps.iter().map(|m| m.chaos.unwrap_or(0.0)).collect(),
     })
 }
 
@@ -190,7 +191,7 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
         }
         maps.push(map);
     }
-    let chaos = maps.iter().fold(0.0, |sum, m| sum + m.chaos);
+    let chaos = worth(maps.iter().flat_map(|m| &m.drops));
     let seconds = maps.iter().map(|m| m.seconds).sum();
     let asks_about = match row.asks_about {
         Some(older) => store.session(older)?.and_then(|o| o.ended).map(|e| Question { hours_ago: (row.started - e) / 3_600_000 }),
@@ -204,11 +205,23 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
         chaos,
         divine: divine.map(|(_, rate)| rate).or(divine_now),
         seconds,
-        per_hour: (seconds >= PER_HOUR_FROM).then(|| chaos / seconds as f64 * 3600.0),
+        per_hour: chaos.filter(|_| seconds >= PER_HOUR_FROM).map(|c| c / seconds as f64 * 3600.0),
         best: best.map(|(_, d)| d),
         asks_about,
         maps,
     })
+}
+
+/// Of all the loot together; `None` when there is some and none of it has a price.
+fn worth<'a>(drops: impl IntoIterator<Item = &'a Drop>) -> Option<f64> {
+    let (mut sum, mut priced, mut empty) = (0.0, false, true);
+    for drop in drops {
+        empty = false;
+        if let Some(chaos) = drop.chaos {
+            (sum, priced) = (sum + chaos, true);
+        }
+    }
+    (priced || empty).then_some(sum)
 }
 
 fn map_view(
@@ -264,7 +277,7 @@ fn map_view(
         seconds: visits.iter().map(|(from, to)| to - from).sum::<i64>() / 1000,
         live,
         completed: run.completed,
-        chaos: drops.iter().filter_map(|d| d.chaos).fold(0.0, |sum, c| sum + c),
+        chaos: worth(&drops),
         drops,
         unpriced,
     })

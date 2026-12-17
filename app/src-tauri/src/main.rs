@@ -30,7 +30,7 @@ const MIN_SIZE: (f64, f64) = (1152.0, 914.0);
 pub struct Shared {
     desk: Mutex<Desk>,
     art: Mutex<Option<Arc<ArtCache>>>,
-    crests: Mutex<Option<shape::Crests>>,
+    crests: Mutex<Option<Arc<shape::Crests>>>,
     /// The page is drawn smaller on a screen that cannot hold it.
     zoom: Mutex<f64>,
     overlay: Mutex<overlay::Overlay>,
@@ -71,6 +71,12 @@ impl Shared {
         lock(&self.art).clone()
     }
 
+    /// A copy, so that the lock is free while a window is asked about its size: that can wait for the main thread, which
+    /// takes the same lock when the window is resized.
+    fn crests(&self) -> Option<Arc<shape::Crests>> {
+        lock(&self.crests).clone()
+    }
+
     /// Follows the chosen folder.
     pub fn open_art(&self) {
         let desk = self.desk();
@@ -96,7 +102,7 @@ pub fn reshape(app: &AppHandle) {
     let shared = app.state::<Shared>();
     let theme = shared.desk().settings.theme;
     let crests = shared.art().and_then(|a| shape::Crests::load(&a, theme));
-    *lock(&shared.crests) = crests;
+    *lock(&shared.crests) = crests.map(Arc::new);
     outline(app);
 }
 
@@ -104,7 +110,7 @@ fn outline(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let shared = app.state::<Shared>();
         let zoom = *lock(&shared.zoom);
-        shape::apply(&window, lock(&shared.crests).as_ref(), zoom);
+        shape::apply(&window, shared.crests().as_deref(), zoom);
     }
 }
 
@@ -273,5 +279,24 @@ fn main() {
     if let Err(e) = app {
         eprintln!("Vaalforged Tracker could not start: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_crests_are_free_while_the_window_is_cut() {
+        let shared = Shared {
+            desk: Mutex::new(Desk::open(tempfile::tempdir().unwrap().path())),
+            art: Mutex::default(),
+            crests: Mutex::default(),
+            zoom: Mutex::new(1.0),
+            overlay: Mutex::default(),
+            changed: AtomicBool::new(false),
+        };
+        let _used_by_apply = shared.crests().as_deref();
+        assert!(shared.crests.try_lock().is_ok());
     }
 }

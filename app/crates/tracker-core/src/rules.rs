@@ -115,6 +115,9 @@ pub struct Rules {
     here: Option<Place>,
     /// Whether `here` is part of `map`.
     inside: bool,
+    /// `here` is part of a map whose entry was already judged: it started a session, or the player ended that one.
+    #[serde(default)]
+    judged: bool,
     /// No `leave` was seen since the last line.
     present: bool,
     last: i64,
@@ -133,16 +136,20 @@ impl Rules {
             self.gone();
         }
         let place = Place { area: e.area.clone(), seed: e.seed };
-        let was_inside = self.inside;
         if entered || self.here.as_ref() != Some(&place) {
             self.close_visit(self.last, &mut out); // no `leave` was written: a crash
             self.move_to(place, areas);
+            self.judged &= self.inside;
+        }
+        let new_here = !self.judged;
+        if entered {
+            self.judged = self.inside;
         }
         self.present = true;
 
         let tracked = self.inside
             && match e.kind {
-                EventKind::Enter { .. } => self.session.is_some() || !was_inside,
+                EventKind::Enter { .. } => self.session.is_some() || new_here,
                 EventKind::Pickup(_) => true,
                 EventKind::Completed | EventKind::Alive => self.session.is_some(),
                 EventKind::Leave { .. } => false,
@@ -198,6 +205,7 @@ impl Rules {
         if let Some(m) = &mut self.map {
             m.run = None;
         }
+        self.judged = self.inside;
         out
     }
 
@@ -222,7 +230,7 @@ impl Rules {
     }
 
     fn gone(&mut self) {
-        (self.here, self.inside, self.present) = (None, false, false);
+        (self.here, self.inside, self.judged, self.present) = (None, false, false, false);
     }
 
     fn move_to(&mut self, place: Place, areas: &dyn Areas) {

@@ -70,6 +70,7 @@
   display: flex; align-items: center; gap: 8px; margin: 8px 0 8px -5px;
   font: 112px/1 Fontin, "Palatino Linotype", serif; text-shadow: 0 4px 40px rgba(var(--glow), .45);
 }
+.total.none { font-size: 60px; color: var(--mu); text-shadow: none; }
 .total img { width: 92px; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .8)); }
 .total .noicon { font-size: 22px; }
 .acts { pointer-events: auto; width: fit-content; }

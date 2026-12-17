@@ -10,15 +10,7 @@ using GameServer.Modding;
 public sealed class TrackerMod : IMod, IDisposable
 {
     const long AliveEveryMs = 30_000;
-
-    /// <summary>What is known of a connected player. Held weakly by player, so a disconnect releases it.</summary>
-    sealed class Watched
-    {
-        public readonly PickupLedger<WorldItemObject> Ledger = new(i => i.Item.StackSize, Remainder);
-        long _lastLine;
-        public bool Quiet(long now) => now - Volatile.Read(ref _lastLine) >= AliveEveryMs;
-        public void Wrote(long now) => Volatile.Write(ref _lastLine, now);
-    }
+    static readonly TimeSpan Beat = TimeSpan.FromSeconds(5);
 
     sealed class GroundOf(Player player) : IGround<WorldItemObject>
     {
@@ -26,10 +18,13 @@ public sealed class TrackerMod : IMod, IDisposable
         public IReadOnlyList<(uint Id, WorldItemObject Item)> All() => player.Instance.Ground.All();
     }
 
-    readonly ConditionalWeakTable<Player, Watched> _players = [];
+    /// <summary>The clicked items of each player. Held weakly by player, so a disconnect releases them.</summary>
+    readonly ConditionalWeakTable<Player, PickupLedger<WorldItemObject>> _ledgers = [];
+    readonly Presence<Player> _presence = new(AliveEveryMs);
     readonly HashSet<Type> _faults = [];
     IModContext? _mod;
     EventLog? _events;
+    Timer? _beat;
 
     public void Load(IModContext mod)
     {
@@ -46,6 +41,8 @@ public sealed class TrackerMod : IMod, IDisposable
             Safely(() => Clicked(player, itemId, ground));
             return NotOurs;
         });
+        // A player who stands still sends nothing the mod would hear of, so the signs of life have a clock of their own.
+        _beat = new(_ => Safely(() => _presence.Beat(Now, player => player.Closed, player => Write(player, TrackerKind.Alive))), null, Beat, Beat);
         Say($"writing to data/mods/{id}/");
     }
 
@@ -59,34 +56,38 @@ public sealed class TrackerMod : IMod, IDisposable
 
     static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
-    Watched Of(Player player) => _players.GetValue(player, _ => new());
+    PickupLedger<WorldItemObject> LedgerOf(Player player) => _ledgers.GetValue(player, _ => new(i => i.Item.StackSize, Remainder));
 
-    void Entered(Player player) => Write(player, TrackerKind.Enter, level: LevelOf(player));
+    void Entered(Player player)
+    {
+        int level = LevelOf(player);
+        _presence.Enter(player, Now, () => Write(player, TrackerKind.Enter, level: level));
+    }
 
     void Leaving(Player player, string why)
     {
         Settle(player, leaving: true);
-        Write(player, TrackerKind.Leave, why: why);
+        _presence.Leave(player, () => Write(player, TrackerKind.Leave, why: why));
     }
 
     void Clicked(Player player, uint id, WorldItemObject ground)
     {
         if (ground.PlayerDropped || Program.Items.ByHash(ground.Item.TypeHash) is not { Quest: null } type || type.Class == ItemDrops.GoldClass) return;
-        Of(player).Ledger.Clicked(id, ground, new GroundOf(player), Now);
+        LedgerOf(player).Clicked(id, ground, new GroundOf(player), Now);
     }
 
     // Runs after every read of client messages: nothing is allocated unless there is something to do.
     Task Handled(Player player)
     {
-        var watched = Of(player);
-        if (watched.Ledger.HasPending) Safely(() => Settle(player, leaving: false));
-        if (watched.Quiet(Now)) Safely(() => Write(player, TrackerKind.Alive));
+        if (LedgerOf(player).HasPending) Safely(() => Settle(player, leaving: false));
+        // Messages also come while an area loads, before PlayerEntered, and after the player left it.
+        if (player.Connection.PlayerSent && !player.LeavingArea && !player.Closed) _presence.Seen(player, Now);
         return Task.CompletedTask;
     }
 
     void Settle(Player player, bool leaving)
     {
-        foreach (var (ground, count) in Of(player).Ledger.Settle(new GroundOf(player), Now, leaving))
+        foreach (var (ground, count) in LedgerOf(player).Settle(new GroundOf(player), Now, leaving))
         {
             var item = ground.Item;
             if (Program.Items.ByHash(item.TypeHash) is not { } type) continue;
@@ -111,9 +112,7 @@ public sealed class TrackerMod : IMod, IDisposable
 
     void Write(Player player, TrackerKind kind, int? level = null, string? why = null, PickupInfo? pickup = null)
     {
-        long now = Now;
-        Of(player).Wrote(now);
-        _events?.Write(new(kind, now, player.Character.Name ?? "", LeagueOf(player), player.Layout.Id, player.Seed, level, why, pickup));
+        _events?.Write(new(kind, Now, player.Character.Name ?? "", LeagueOf(player), player.Layout.Id, player.Seed, level, why, pickup));
     }
 
     Task Safely(Action act)
@@ -132,5 +131,9 @@ public sealed class TrackerMod : IMod, IDisposable
 
     void Say(string text) => _mod?.Log($"[{_mod.Manifest.Id}] {text}");
 
-    public void Dispose() => _events?.Dispose();
+    public void Dispose()
+    {
+        _beat?.Dispose();
+        _events?.Dispose();
+    }
 }

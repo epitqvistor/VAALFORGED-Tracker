@@ -165,7 +165,7 @@
       }
     },
     {
-      "chaos": 0.0,
+      "chaos": null,
       "completed": true,
       "drops": [
         {

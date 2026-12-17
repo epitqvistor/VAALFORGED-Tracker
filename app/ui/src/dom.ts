@@ -74,8 +74,9 @@ export function icon(item: { icon: string | null; name: string }, width?: number
   return `<img src="${esc(artUrl(`icon/${item.icon}`))}" alt="${name}" title="${name}"${style} draggable="false">`;
 }
 
-export const orb = (kind: "div" | "c") =>
-  icon({
+/** Nothing beside a value that is not known. */
+export const orb = (kind: "div" | "c" | null) =>
+  kind === null ? "" : icon({
     icon: `Art/2DItems/Currency/${kind === "div" ? "CurrencyModValues" : "CurrencyRerollRare"}.dds`,
     name: kind === "div" ? "Divine Orb" : "Chaos Orb",
   });

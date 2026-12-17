@@ -12,6 +12,7 @@ export interface Drop {
   chaos: number | null;
 }
 
+/** `chaos` is null when there is loot and none of it has a price; the same in the other views. */
 export interface MapView {
   id: number;
   name: string;
@@ -19,7 +20,7 @@ export interface MapView {
   seconds: number;
   live: boolean;
   completed: boolean;
-  chaos: number;
+  chaos: number | null;
   drops: Drop[];
   unpriced: { uniques: number; rares: number; other: number };
 }
@@ -29,7 +30,7 @@ export interface SessionView {
   name: string | null;
   started: number;
   running: boolean;
-  chaos: number;
+  chaos: number | null;
   divine: number | null;
   seconds: number;
   perHour: number | null;
@@ -44,7 +45,7 @@ export interface HistoryRow {
   started: number;
   maps: number;
   seconds: number;
-  chaos: number;
+  chaos: number | null;
   divine: number | null;
   perHour: number | null;
   best: Drop | null;
@@ -57,7 +58,7 @@ export interface OverlayView {
   rune: string | null;
   seconds: number;
   ticking: boolean;
-  chaos: number;
+  chaos: number | null;
   divine: number | null;
   maps: number;
   recent: Drop[];

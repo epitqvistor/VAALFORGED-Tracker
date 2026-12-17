@@ -88,6 +88,29 @@ fn first_map_starts_a_session() {
 }
 
 #[test]
+fn a_line_before_the_enter_does_not_hide_the_first_map() {
+    let c = play(&mut Rules::default(), "0 enter Hideout 1; 9 leave; 10 alive @Dunes:7; 11 enter Dunes 7; 41 alive; 50 leave");
+    assert_eq!(c, [session(1, 11), run(1, 1, "Dunes", 7, 11), open(1, "Dunes", 7, 11), close(1, 50)]);
+}
+
+#[test]
+fn after_an_ended_session_the_next_map_starts_one_even_with_a_line_before_its_enter() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7");
+    r.end_session(30_000);
+    let c = play(&mut r, "40 leave; 40 enter Hideout 1; 50 leave; 51 alive @Strand:9; 52 enter Strand 9");
+    assert_eq!(c, [session(2, 52), run(2, 2, "Strand", 9, 52), open(2, "Strand", 9, 52)]);
+}
+
+#[test]
+fn an_ended_session_stays_ended_in_the_maps_own_arena() {
+    let mut r = Rules::default();
+    play(&mut r, "0 alive @Dunes:7");
+    r.end_session(30_000);
+    assert_eq!(play(&mut r, "40 leave; 41 alive @Arena:3; 42 enter Arena 3"), []);
+}
+
+#[test]
 fn hideout_pauses_and_return_continues() {
     let c =
         play(&mut Rules::default(), "0 enter Dunes 7; 100 leave; 101 enter Hideout 1; 190 leave; 200 enter Dunes 7; 260 leave");
