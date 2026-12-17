@@ -258,7 +258,7 @@ test("the economy names its source, and without one says what to turn on", async
   expect(document.querySelector(".head p")!.textContent).toContain("Allflame Currency Exchange prices");
   expect(document.body.textContent).toContain("+2% in 2 hours");
   await open(economyPage(fakeApp({ ...answers, get_prices: null }).app));
-  expect(document.querySelector(".head p")!.textContent).toContain("turn on the Live Economy mod");
+  expect(document.querySelector(".head p")!.textContent).toContain("turn on the Live Economy mod or LE.trade");
 });
 
 // ---- history

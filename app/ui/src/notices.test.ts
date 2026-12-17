@@ -20,7 +20,7 @@ test("what the window says before LocalExile is found", () => {
 
 test("notices", () => {
   expect(text(notice({ kind: "modNotRunning" }))).toBe("The tracker mod is not running Install Vaalforged Tracker in Waypoint, then restart LocalExile.");
-  expect(text(notice({ kind: "noPrices" }))).toBe("No prices: turn on the Live Economy mod to see values.");
+  expect(text(notice({ kind: "noPrices" }))).toBe("No prices: turn on the Live Economy mod or LE.trade to see values.");
   expect(text(notice({ kind: "problem", text: "a < b" }))).toBe("a < b");
 });
 
