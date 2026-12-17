@@ -1,6 +1,6 @@
 import type { Category, Drop, MapView, SessionView } from "../api";
 import { columns, growth, pinsOf, shares, timeline } from "../charts";
-import { rune } from "../dom";
+import { painting, rune } from "../dom";
 import { clock, duration, esc, money, percent, plural, time } from "../format";
 import {
   button, CATEGORIES, categoryLabel, type Column, empty, head, itemName, merged, PAGE, part, resort, search, type Sort, splitOf, strip, table, tabs, tip, toggle, value,
@@ -49,7 +49,7 @@ export class SessionDetail {
     const line = m
       ? `<b>${ticking(m.seconds, m.live)}</b> in map, <b>${plural(n, "item")}</b>, <b class="worth">${money(m.chaos, s.divine)}</b>${m.chaos !== null && perMap(numbersOf(s)) && s.maps.length > 1 ? against(m.chaos, perMap(numbersOf(s))!) : ""}`
       : "Everything from this session";
-    return `<header class="dethead"><div><h2>${m ? esc(m.name) : "All maps"}</h2><p>${line}</p></div>${tabs("view", this.view, [["loot", "Loot"], ["charts", "Charts"]], "What to show")}</header>`;
+    return `<header class="dethead">${m ? painting(m.name) : ""}<div><h2>${m ? esc(m.name) : "All maps"}</h2><p>${line}</p></div>${tabs("view", this.view, [["loot", "Loot"], ["charts", "Charts"]], "What to show")}</header>`;
   }
 
   private loot(s: SessionView, maps: readonly MapView[]): string {

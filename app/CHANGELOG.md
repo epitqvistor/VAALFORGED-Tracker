@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- Maps have a painting: the art of a divination card that drops there, read from your own client. It is on the Maps page and
+  beside the title of a session's map.
+
 ## 0.2.1
 
 - The overlay's band no longer falls apart for a moment when you pick up something valuable.

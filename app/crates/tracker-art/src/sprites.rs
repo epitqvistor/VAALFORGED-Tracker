@@ -21,7 +21,7 @@ impl Sprite {
     }
 }
 
-/// The game's list of interface pictures, `Art/UIImages1.txt`.
+/// One of the game's lists of pictures, such as `Art/UIImages1.txt`.
 pub struct SpriteList(HashMap<String, Sprite>);
 
 impl SpriteList {

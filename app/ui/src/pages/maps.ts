@@ -1,6 +1,6 @@
 import type { LootView, PricesView, RunView } from "../api";
 import { columns } from "../charts";
-import { rune } from "../dom";
+import { painting, rune } from "../dom";
 import { clock, day, esc, money, plural, time } from "../format";
 import { button, type Column, empty, head, itemName, PAGE, part, resort, search, select, type Sort, strip, table, tabs, tip, value } from "../kit";
 import type { App, Page } from "../page";
@@ -79,7 +79,7 @@ export function mapsPage(app: App): Page {
   const side = (k: Kind, divine: number | null): string => {
     const own = [...k.runs].sort((a, b) => a.started - b.started).slice(-40);
     const gave = loot?.rows.slice(0, 12) ?? [];
-    return `<aside class="sidepane" data-k="side"><header class="dethead"><span class="med big">${rune(k.rune)}</span><div><h2>${esc(k.name)}</h2><p><b>${plural(k.runs.length, "run")}</b>, <b>${k.completed}</b> completed</p></div></header>
+    return `<aside class="sidepane" data-k="side"><header class="dethead">${painting(k.name)}<span class="med big">${rune(k.rune)}</span><div><h2>${esc(k.name)}</h2><p><b>${plural(k.runs.length, "run")}</b>, <b>${k.completed}</b> completed</p></div></header>
       <div class="scroll" data-k="side-${esc(k.name)}">
       ${strip([
         { label: "Per run", value: money(k.each, divine) },

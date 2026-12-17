@@ -31,6 +31,7 @@ fn every_piece_of_the_window_exists() {
     let cache = tracker_art::ArtCache::new(&root.join("Client"), dir.path());
     let out = std::env::var("TRACKER_PIECES").ok().map(PathBuf::from);
     let mut expect = vec![("font/regular".to_string(), None), ("font/smallcaps".to_string(), None)];
+    expect.push(("card/Acclimatisation".into(), Some((390, 280))));
     for theme in ["red", "stars"] {
         expect.push((format!("painting/{theme}"), Some((1800, 709))));
         for (piece, size) in [

@@ -1,4 +1,5 @@
 import { esc } from "./format";
+import { PAINTINGS } from "./paintings";
 
 export const $ = <T extends HTMLElement = HTMLElement>(selector: string, root: ParentNode = document): T => {
   const found = root.querySelector<T>(selector);
@@ -92,7 +93,13 @@ const BLANK_RUNE = `<svg class="norune" viewBox="0 0 80 80" aria-hidden="true"><
 export const rune = (path: string | null) =>
   path && !missing.has(artUrl(`rune/${path}`)) ? `<img class="rune" src="${esc(artUrl(`rune/${path}`))}" alt="" draggable="false">` : BLANK_RUNE;
 
-/** A missing picture gives way to a name or a plain sign. */
+/** The painting of a map, for the head of what is said about it; nothing for a map without one. */
+export function painting(map: string): string {
+  const url = PAINTINGS[map] && artUrl(`card/${PAINTINGS[map]}`);
+  return url && !missing.has(url) ? `<img class="mapart" data-k="art-${esc(map)}" src="${esc(url)}" alt="" draggable="false">` : "";
+}
+
+/** A missing picture gives way to a name or a plain sign, a painting to nothing. */
 export function watchMissingPictures(): void {
   document.addEventListener(
     "error",
@@ -100,7 +107,8 @@ export function watchMissingPictures(): void {
       const img = e.target;
       if (!(img instanceof HTMLImageElement)) return;
       missing.add(img.src);
-      if (img.classList.contains("rune")) img.outerHTML = BLANK_RUNE;
+      if (img.classList.contains("mapart")) img.remove();
+      else if (img.classList.contains("rune")) img.outerHTML = BLANK_RUNE;
       else img.replaceWith(Object.assign(document.createElement("span"), { className: "noicon", title: img.alt, textContent: img.alt }));
     },
     true,

@@ -5,7 +5,9 @@ import runs from "../../../../fixtures/views/runs.json";
 import stash from "../../../../fixtures/views/stash.json";
 import type { HistoryRow, LootView, RunView, SessionView, StashRow, StashView } from "../api";
 import { drop, fakeApp, map, settings, shown, view } from "../fake";
+import { painting, watchMissingPictures } from "../dom";
 import type { Page } from "../page";
+import { PAINTINGS } from "../paintings";
 import { economyPage, sure } from "./economy";
 import { comparison, historyPage } from "./history";
 import { lootPage } from "./loot";
@@ -151,6 +153,26 @@ test("maps: the richest lies open, a search narrows, closing stays closed", asyn
   expect(document.querySelector(".sidepane")).toBeNull();
   type(p, "query", "no such map");
   expect(document.body.textContent).toContain("No map has that name.");
+});
+
+test("the chosen map shows its painting; a map without one, or a game without it, does not", async () => {
+  const p = await open(mapsPage(ctx.app));
+  const name = document.querySelector(".sidepane h2")!.textContent!;
+  const art = document.querySelector<HTMLImageElement>(".sidepane .mapart");
+  expect(art?.src).toBe(`http://art.localhost/card/${PAINTINGS[name]}`);
+  expect(painting("Nowhere")).toBe("");
+  watchMissingPictures();
+  art!.dispatchEvent(new Event("error"));
+  expect(document.querySelector(".mapart")).toBeNull();
+  shown(() => p.html());
+  expect(document.querySelector(".mapart"), "not asked for again").toBeNull();
+});
+
+test("a session shows the painting of the chosen map only", async () => {
+  const p = await open(sessionPage(ctx.app));
+  expect(document.querySelector(".det .mapart")).toBeNull();
+  await click(p, ".maps .map:not(.all)");
+  expect(document.querySelector<HTMLImageElement>(".det .mapart")?.src).toContain("http://art.localhost/card/");
 });
 
 test("loot: a category is a filter, an item opens its finds", async () => {
