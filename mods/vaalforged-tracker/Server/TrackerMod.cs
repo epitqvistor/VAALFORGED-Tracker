@@ -32,6 +32,8 @@ public sealed class TrackerMod : IMod, IDisposable
 
     /// <summary>The clicked items of each player. Held weakly by player, so a disconnect releases them.</summary>
     readonly ConditionalWeakTable<Player, PickupLedger<WorldItemObject>> _ledgers = [];
+    /// <summary>What lies on the ground of each player's area, to notice what another mod picks up for them.</summary>
+    readonly ConditionalWeakTable<Player, GroundWatch<WorldItemObject>> _watches = [];
     readonly ConditionalWeakTable<Player, Bench> _benches = [];
     readonly Presence<Player> _presence = new(AliveEveryMs);
     readonly HashSet<Type> _faults = [];
@@ -62,6 +64,9 @@ public sealed class TrackerMod : IMod, IDisposable
             Safely(() => Clicked(player, itemId, ground));
             return NotOurs;
         });
+        // Another mod may pick items up for the player; the ground tells what it took.
+        GameEvents.AreaTick.Add(id, GameEvents.Always((player, seconds) =>
+            WatchOf(player).Due(seconds) ? Safely(() => Watch(player, leaving: false)) : Task.CompletedTask));
         GameEvents.CurrencyCrafted.Add(id, craft => Safely(() => Crafted(craft)));
         GameEvents.MapOpening.Add(id, request => { if (!request.Campaign) _benches.GetOrCreateValue(request.Player).Opening = (request, Now); });
         // Minions', totems' and traps' kills are the player's, too. This runs inside the kill, so it only counts.
@@ -86,6 +91,8 @@ public sealed class TrackerMod : IMod, IDisposable
 
     PickupLedger<WorldItemObject> LedgerOf(Player player) => _ledgers.GetValue(player, _ => new(i => i.Item.StackSize, Remainder));
 
+    GroundWatch<WorldItemObject> WatchOf(Player player) => _watches.GetValue(player, _ => new(i => i.Item.StackSize, Remainder));
+
     void Entered(Player player)
     {
         int level = LevelOf(player);
@@ -97,6 +104,7 @@ public sealed class TrackerMod : IMod, IDisposable
 
     void Leaving(Player player, string why)
     {
+        Watch(player, leaving: true);
         Settle(player, leaving: true);
         if (_tallies.TryRemove(player, out var tally)) Tell(player, tally, last: true);
         _presence.Leave(player, () => Write(player, TrackerKind.Leave, why: why));
@@ -104,8 +112,21 @@ public sealed class TrackerMod : IMod, IDisposable
 
     void Clicked(Player player, uint id, WorldItemObject ground)
     {
-        if (ground.PlayerDropped || Program.Items.ByHash(ground.Item.TypeHash) is not { Quest: null } type || type.Class == ItemDrops.GoldClass) return;
+        WatchOf(player).Clicked(id);
+        if (!Counts(ground)) return;
         LedgerOf(player).Clicked(id, ground, new GroundOf(player), Now);
+    }
+
+    /// <summary>Gold has a count of its own, and quest items and what a player dropped are not loot.</summary>
+    static bool Counts(WorldItemObject ground) =>
+        !ground.PlayerDropped && Program.Items.ByHash(ground.Item.TypeHash) is { Quest: null } type && type.Class != ItemDrops.GoldClass;
+
+    /// <summary>Writes down what left the ground without the player's click.</summary>
+    void Watch(Player player, bool leaving)
+    {
+        if (player.Closed || (player.LeavingArea && !leaving) || player.Instance is not { } area) return;
+        var lying = area.Ground.All().Where(g => Counts(g.Item)).ToList();
+        foreach (var (ground, count) in WatchOf(player).Look(lying, alone: area.Connections <= 1)) WritePickup(player, ground, count);
     }
 
     // Runs after every read of client messages: nothing is allocated unless there is something to do.
@@ -201,13 +222,15 @@ public sealed class TrackerMod : IMod, IDisposable
 
     void Settle(Player player, bool leaving)
     {
-        foreach (var (ground, count) in LedgerOf(player).Settle(new GroundOf(player), Now, leaving))
-        {
-            var item = ground.Item;
-            if (Program.Items.ByHash(item.TypeHash) is not { } type) continue;
-            Write(player, TrackerKind.Pickup, pickup: new(type.Id, type.Name, WordOf(item), count, RarityOf(item), item.ItemLevel, item.Identified,
-                PricesFor(player), IsFoulborn(item)));
-        }
+        foreach (var (ground, count) in LedgerOf(player).Settle(new GroundOf(player), Now, leaving)) WritePickup(player, ground, count);
+    }
+
+    void WritePickup(Player player, WorldItemObject ground, int count)
+    {
+        var item = ground.Item;
+        if (Program.Items.ByHash(item.TypeHash) is not { } type) return;
+        Write(player, TrackerKind.Pickup, pickup: new(type.Id, type.Name, WordOf(item), count, RarityOf(item), item.ItemLevel, item.Identified,
+            PricesFor(player), IsFoulborn(item)));
     }
 
     /// <summary>Also before it is identified: the program needs the name to find the price.</summary>

@@ -3,7 +3,7 @@
 ## 0.6.3
 
 - Prices from LE.trade work as well as those from Live Economy; the program now says so, and no longer asks for Live Economy when LE.trade gives the prices. Use one of the two, not both.
-- Needs version 0.5.0 of the mod, as before.
+- Version 0.6.0 of the mod also counts what another mod picks up for you, such as Currency Aura or a loot pet, while you play alone. The program works with mod 0.5.0 as well, without that.
 
 ## 0.6.2
 

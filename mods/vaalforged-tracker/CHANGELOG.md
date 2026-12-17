@@ -5,6 +5,12 @@ All notable changes to this mod. Versions follow `<major>.<minor>.<patch>` and m
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
+### Added
+- Counts what another mod picks up for you (Currency Aura, a loot pet, an auto-stash): an item that leaves the ground
+  without your click is written down as picked up. Only while you are alone in the area.
+
 ## [0.5.0] - 2026-12-17
 
 ### Added
