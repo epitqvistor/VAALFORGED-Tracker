@@ -111,7 +111,7 @@ fn best_is_the_dearest_single_item() {
     let best = v.best.unwrap();
     assert_eq!((best.base.as_str(), best.count, best.chaos), ("Metadata/Items/Currency/CurrencyModValues", 1, Some(368.4)));
     assert_eq!(v.maps[0].drops[0].chaos, Some(736.8), "a stack in the list is worth all of it");
-    assert_eq!(v.chaos, 5736.8);
+    assert_eq!(v.chaos, Some(5736.8));
 }
 
 #[test]
@@ -130,15 +130,40 @@ fn unpriced_counts_by_rarity() {
 }
 
 #[test]
-fn no_prices_at_all_gives_no_best_and_zero_value() {
+fn loot_without_any_price_has_no_value() {
     let (v, _) = look(9999, |p| {
         p.enter(0, "MapWorldsDunes", 1);
         p.pick(1, "belt", 1, "unique");
         p.leave(700);
     });
     assert!(v.best.is_none());
-    assert_eq!((v.chaos, v.divine, v.per_hour), (0.0, DIV, Some(0.0)));
-    assert!([v.chaos, v.maps[0].chaos, v.per_hour.unwrap()].iter().all(|n| n.is_sign_positive()), "the window would write -0");
+    assert_eq!((v.chaos, v.maps[0].chaos, v.divine, v.per_hour), (None, None, DIV, None));
+}
+
+#[test]
+fn a_map_without_loot_is_worth_nothing() {
+    let (v, o) = look(9999, |p| {
+        p.enter(0, "MapWorldsDunes", 1);
+        p.leave(700);
+    });
+    let all = [v.chaos, v.maps[0].chaos, v.per_hour, o.chaos];
+    assert_eq!(all, [Some(0.0); 4]);
+    assert!(all.iter().flatten().all(|n| n.is_sign_positive()), "the window would write -0");
+}
+
+#[test]
+fn one_priced_item_is_enough_for_a_value() {
+    let (v, o) = look(60, |p| {
+        p.enter(0, "MapWorldsDunes", 1);
+        p.pick(2, &format!("{C}CurrencyRerollRare"), 5, "normal");
+        p.leave(5);
+        p.enter(5, "Hideout1", 1);
+        p.leave(6);
+        p.enter(6, "MapWorldsStrand", 2);
+        p.pick(8, "belt", 1, "unique");
+    });
+    assert_eq!((v.chaos, v.maps[0].chaos, v.maps[1].chaos), (Some(5.0), Some(5.0), None));
+    assert_eq!(o.chaos, None, "the open map's");
 }
 
 #[test]
@@ -169,7 +194,7 @@ fn overlay_in_a_map_shows_the_map() {
         }
     });
     assert!(o.in_map && o.ticking);
-    assert_eq!((o.map_name.as_deref(), o.seconds, o.chaos, o.maps), (Some("Dunes"), 50, 10.0, 2));
+    assert_eq!((o.map_name.as_deref(), o.seconds, o.chaos, o.maps), (Some("Dunes"), 50, Some(10.0), 2));
     assert_eq!(o.recent.iter().map(|d| (d.count, d.t)).collect::<Vec<_>>(), [(4, at(23)), (3, at(22)), (2, at(21))]);
 }
 
@@ -182,7 +207,7 @@ fn overlay_in_the_hideout_shows_the_session() {
         p.enter(41, "Hideout1", 1);
     });
     assert!(!o.in_map && !o.ticking);
-    assert_eq!((o.map_name, o.chaos, o.maps, o.seconds), (None, 50.0, 1, 40));
+    assert_eq!((o.map_name, o.chaos, o.maps, o.seconds), (None, Some(50.0), 1, 40));
 }
 
 #[test]

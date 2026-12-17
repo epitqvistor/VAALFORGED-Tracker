@@ -44,3 +44,14 @@ test("a session without maps still draws", () => {
   expect(el.textContent).toContain("Enter a map");
   expect(el.innerHTML).not.toMatch(/undefined|NaN/);
 });
+
+test("loot without any price says so instead of 0", () => {
+  const el = document.createElement("div");
+  const map = { ...view.maps[0]!, chaos: null, drops: [drop("Chaos Orb", 5, null)] };
+  renderSession(el, { ...view, maps: [map], best: null, chaos: null, divine: null, perHour: null }, map.id);
+  expect(el.querySelector(".total")!.textContent).toBe("No price");
+  expect(el.querySelector(".node .worth")!.textContent).toContain("No price");
+  expect(el.querySelector(".sub")!.textContent).toContain("No price");
+  expect(el.querySelector(".plot"), "nothing to draw").toBeNull();
+  expect(el.textContent).not.toMatch(/\b0 c\b|Hourly value|null/);
+});

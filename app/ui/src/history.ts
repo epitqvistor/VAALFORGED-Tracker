@@ -7,7 +7,9 @@ export function renderHistory(root: HTMLElement, rows: HistoryRow[]): void {
   const maps = rows.reduce((sum, r) => sum + r.maps, 0);
   // Each session keeps the worth of a Divine Orb it had, so they are added up in those.
   const today = rows.find((r) => r.divine)?.divine ?? null;
-  const worth = rows.reduce((sum, r) => sum + (r.divine && today ? (r.chaos / r.divine) * today : r.chaos), 0);
+  const priced = rows.filter((r) => r.chaos !== null);
+  const sum = priced.reduce((all, r) => all + (r.divine && today ? (r.chaos! / r.divine) * today : r.chaos!), 0);
+  const worth = priced.length ? sum : null;
   const head = rows.length
     ? `<p><b>${rows.length.toLocaleString("en-US")}</b> ${rows.length === 1 ? "session" : "sessions"}, <b>${maps.toLocaleString("en-US")}</b> ${maps === 1 ? "map" : "maps"}, <b>${money(worth, today)}</b> in total</p>`
     : `<p>No saved sessions yet. A session is saved when you end it.</p>`;

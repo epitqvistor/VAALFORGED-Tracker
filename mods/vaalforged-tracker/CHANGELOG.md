@@ -5,6 +5,13 @@ All notable changes to this mod. Versions follow `<major>.<minor>.<patch>` and m
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
+### Fixed
+- A map is no longer written down before it is entered, which kept the program from starting a session in the first map.
+- On LocalExile 0.7.3-beta an area change was written as a disconnect too, so loot from boss arenas and side areas was lost.
+- A player who stands still keeps giving a sign of life every 30 seconds.
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

@@ -19,3 +19,6 @@ Not tried on the development machine either:
 12. [ ] Settings, "Move overlay": drag the band, press Done, return to the game: it stays there.
 13. [ ] On a screen scaled to 150 %: the window, its crests and the overlay look right.
 14. [ ] Run the installer, start from the Start menu, uninstall.
+15. [ ] With no session running enter a map and pick nothing up: a session starts at once.
+16. [ ] Stand still in a map for 4 minutes with the game in front: the clock goes on and no notice appears.
+17. [ ] Close the program maximised and start it again, several times: it always opens and answers clicks.

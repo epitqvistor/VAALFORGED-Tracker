@@ -63,3 +63,14 @@ test("every saved session is a row, and none says so", () => {
   renderHistory(root, []);
   expect(root.textContent).toContain("No saved sessions yet. A session is saved when you end it.");
 });
+
+test("a session without any price says so and adds nothing to the total", () => {
+  const unpriced = { ...rows[0]!, id: 99, chaos: null, divine: null, perHour: null, best: null };
+  renderHistory(root, [unpriced]);
+  expect(root.querySelector(".hh")!.textContent).toContain("No price in total");
+  expect(root.querySelector(".tot")!.textContent).toBe("No price");
+  renderHistory(root, [rows[0]!]);
+  const alone = root.querySelector(".hh b:last-of-type")!.textContent;
+  renderHistory(root, [rows[0]!, unpriced]);
+  expect(root.querySelector(".hh b:last-of-type")!.textContent).toBe(alone);
+});

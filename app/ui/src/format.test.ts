@@ -11,12 +11,14 @@ test("money", () => {
   expect(money(9.97, 368.4)).toBe("10 c");
   expect(money(0, 368.4)).toBe("0 c");
   expect(money(0.04, 368.4)).toBe("<0.1 c");
+  expect(money(null, 368.4)).toBe("No price");
 });
 
 test("a total changes to Divine Orbs at one of them", () => {
   expect(total(14, 368.4)).toEqual({ text: "14", orb: "c" });
   expect(total(736.8, 368.4)).toEqual({ text: "2.0", orb: "div" });
   expect(total(500, null)).toEqual({ text: "500", orb: "c" });
+  expect(total(null, null)).toEqual({ text: "No price", orb: null });
 });
 
 test("clock and duration", () => {

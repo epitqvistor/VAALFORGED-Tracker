@@ -43,3 +43,8 @@ test("while it is moved there is always something to drag", () => {
   expect(el.textContent).toContain("Drag me, then press Done");
   expect(el.querySelector(".ov")).not.toBeNull();
 });
+
+test("loot without any price says so instead of 0", () => {
+  const el = show({ ...view, chaos: null, divine: null, recent: [drop(9_000, "Chaos Orb", null)] }, 10_000);
+  expect(el.querySelector(".v")!.textContent).toBe("No price");
+});

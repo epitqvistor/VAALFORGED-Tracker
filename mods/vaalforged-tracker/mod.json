@@ -3,7 +3,7 @@
   "name": "Vaalforged Tracker",
   "description": "Writes map visits and picked-up items to a file for the Vaalforged Tracker program.",
   "author": "Vaalytics",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "compatibleClientVersions": ["0.7.3-beta"],
   "kind": "feature",
   "depends": ["Game"],
