@@ -195,6 +195,16 @@ impl Engine {
         self.rules.manual = by_hand;
     }
 
+    /// Leaves these items out of every view, the history's too, until they are shown again.
+    pub fn hide(&mut self, hidden: crate::gamedata::Hidden) {
+        self.data.hide(hidden);
+    }
+
+    /// Counts what other mods pick up for the player, or leaves it out of every view, the history's too.
+    pub fn count_taken(&mut self, on: bool) {
+        self.data.count_taken(on);
+    }
+
     pub fn store(&self) -> &Store {
         &self.store
     }

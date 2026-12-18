@@ -9,7 +9,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 
-const VERSION: i64 = 4;
+const VERSION: i64 = 5;
 
 const TABLES: &str = "
 create table sessions(id integer primary key, name text, started integer not null, ended integer, asks_about integer);
@@ -20,7 +20,7 @@ create table visits(id integer primary key, run integer not null references runs
   seed integer not null, entered integer not null, left integer);
 create table pickups(id integer primary key, run integer not null references runs on delete cascade, t integer not null,
   base text not null, name text not null, count integer not null, rarity text not null, item_level integer not null,
-  identified integer not null, chaos real, divine real, priced text);
+  identified integer not null, chaos real, divine real, priced text, taken integer not null default 0);
 create table costs(id integer primary key, run integer not null references runs on delete cascade, t integer not null,
   base text not null, name text not null, count integer not null, rolling integer not null, chaos real, priced text);
 create table state(key text primary key, value text not null);
@@ -28,7 +28,7 @@ create index runs_of_session on runs(session);
 create index visits_of_run on visits(run);
 create index pickups_of_run on pickups(run);
 create index costs_of_run on costs(run);
-pragma user_version = 4;";
+pragma user_version = 5;";
 
 /// `priced`: "market" or "older"; null for what version 1 stored.
 const FROM_1: &str = "alter table pickups add column priced text;";
@@ -44,8 +44,11 @@ const FROM_3: &str = "alter table runs add column kills_normal integer;
 alter table runs add column kills_magic integer;
 alter table runs add column kills_rare integer;
 alter table runs add column kills_unique integer;
-alter table runs add column gold integer;
-pragma user_version = 4;";
+alter table runs add column gold integer;";
+
+/// `taken`: 1 for what another mod picked up for the player.
+const FROM_4: &str = "alter table pickups add column taken integer not null default 0;
+pragma user_version = 5;";
 
 pub struct Store(Connection);
 
@@ -94,6 +97,8 @@ pub struct PickupRow {
     pub divine: Option<f64>,
     /// `None` without a price, and for what was stored before this was noted.
     pub priced: Option<Priced>,
+    /// Another mod picked it up for the player.
+    pub taken: bool,
 }
 
 /// Something found or spent that had no price.
@@ -154,7 +159,7 @@ impl Store {
         match version(&tx)? {
             0 => tx.execute_batch(TABLES)?,
             old @ 1..VERSION => {
-                for step in &[FROM_1, FROM_2, FROM_3][old as usize - 1..] {
+                for step in &[FROM_1, FROM_2, FROM_3, FROM_4][old as usize - 1..] {
                     tx.execute_batch(step)?;
                 }
             }
@@ -296,7 +301,7 @@ impl Store {
     pub fn pickups(&self, run: RunId) -> rusqlite::Result<Vec<PickupRow>> {
         self.0
             .prepare_cached(
-                "select t, base, name, count, rarity, chaos, divine, priced from pickups where run = ?1 order by t, id",
+                "select t, base, name, count, rarity, chaos, divine, priced, taken from pickups where run = ?1 order by t, id",
             )?
             .query_map([run], |r| {
                 Ok(PickupRow {
@@ -313,6 +318,7 @@ impl Store {
                     chaos: r.get(5)?,
                     divine: r.get(6)?,
                     priced: priced(r.get_ref(7)?.as_str_or_null()?),
+                    taken: r.get(8)?,
                 })
             })?
             .collect()
@@ -417,9 +423,22 @@ impl Writer<'_> {
         };
         let priced = price.map(|p| word(p.priced));
         self.run(
-            "insert into pickups(run, t, base, name, count, rarity, item_level, identified, chaos, divine, priced)
-             values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-            params![run, t, p.base, p.name, p.count, rarity, p.item_level, p.identified, price.map(|p| p.chaos), divine, priced],
+            "insert into pickups(run, t, base, name, count, rarity, item_level, identified, chaos, divine, priced, taken)
+             values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                run,
+                t,
+                p.base,
+                p.name,
+                p.count,
+                rarity,
+                p.item_level,
+                p.identified,
+                price.map(|p| p.chaos),
+                divine,
+                priced,
+                p.taken
+            ],
         )
     }
 

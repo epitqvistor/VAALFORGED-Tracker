@@ -30,6 +30,14 @@ impl Player<'_> {
             &format!(",\"base\":\"{base}\",\"name\":\"{base}\",\"word\":null,\"count\":{count},\"rarity\":\"{rarity}\",\"itemLevel\":1,\"identified\":true,\"prices\":\"current\""),
         );
     }
+    /// What another mod picked up for the player.
+    fn taken(&self, s: i64, base: &str, count: u32) {
+        self.line(
+            s,
+            "pickup",
+            &format!(",\"base\":\"{base}\",\"name\":\"{base}\",\"word\":null,\"count\":{count},\"rarity\":\"normal\",\"itemLevel\":1,\"identified\":true,\"prices\":\"current\",\"taken\":true"),
+        );
+    }
 }
 
 fn at(s: i64) -> i64 {
@@ -341,7 +349,7 @@ fn history_rows_carry_their_numbers() {
     e.end_session(at(100)).unwrap();
     let h = history(e.store(), e.data(), DIV).unwrap();
     assert_eq!((h[0].maps, h[0].items, h[0].ended), (2, 4, at(100)));
-    assert_eq!(h[0].split, [2.0 * 368.4 + 30.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    assert_eq!(h[0].split, [2.0 * 368.4 + 30.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
 }
 
 #[test]
@@ -533,4 +541,66 @@ fn kills_and_gold_of_the_map_and_of_the_session() {
     assert_eq!((o.tally, o.session.tally), (count([0; 4], 0), count([41, 9, 2, 1], 500)));
     let (_, quiet) = look(10, |p| p.enter(0, "MapWorldsDunes", 1));
     assert_eq!((quiet.tally, quiet.session.tally), (None, None), "an older mod does not count");
+}
+
+#[test]
+fn hidden_kinds_and_items_count_nowhere_and_come_back() {
+    use crate::gamedata::{Category, Hidden, HiddenItem};
+    const MAP: &str = "Metadata/Items/Maps/MapKeyTier16";
+    const DOCTOR: &str = "Metadata/Items/DivinationCards/DivinationCardDoctor";
+    let desk = Desk::new();
+    let mut p = Player(&desk, "", 0);
+    p.enter(0, "MapWorldsDunes", 1);
+    p.pick(10, MAP, 1, "normal");
+    p.pick(11, &format!("{C}CurrencyModValues"), 2, "normal");
+    p.pick(12, DOCTOR, 1, "normal");
+    p.leave(100);
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    let bases = |e: &crate::engine::Engine| {
+        let v = session(e.store(), e.data(), 1, at(9999), DIV).unwrap().unwrap();
+        let loot = loot(e.store(), e.data(), e.known_prices(), at(9999), &Scope { session: None, map: None }).unwrap();
+        let mut rows: Vec<String> = loot.rows.into_iter().map(|r| r.base).collect();
+        rows.sort();
+        (v.maps[0].drops.iter().map(|d| d.base.clone()).collect::<Vec<_>>(), rows)
+    };
+    e.hide(Hidden { categories: vec![Category::Map], items: vec![HiddenItem { base: DOCTOR.into(), name: DOCTOR.into() }] });
+    let divine = format!("{C}CurrencyModValues");
+    assert_eq!(bases(&e), (vec![divine.clone()], vec![divine.clone()]));
+    e.hide(Hidden::default());
+    assert_eq!(bases(&e).0, [MAP.to_string(), divine, DOCTOR.into()]);
+}
+
+#[test]
+fn what_other_mods_took_counts_only_when_asked_and_in_old_sessions_too() {
+    const MAP: &str = "Metadata/Items/Maps/MapKeyTier16";
+    let desk = Desk::new();
+    let mut p = Player(&desk, "", 0);
+    p.enter(0, "MapWorldsDunes", 1);
+    p.pick(10, &format!("{C}CurrencyModValues"), 2, "normal");
+    p.taken(11, MAP, 3);
+    p.leave(100);
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    let counts = |e: &crate::engine::Engine| {
+        let v = session(e.store(), e.data(), 1, at(9999), DIV).unwrap().unwrap();
+        v.maps[0].drops.iter().map(|d| (d.base.clone(), d.count)).collect::<Vec<_>>()
+    };
+    assert_eq!(counts(&e), [(format!("{C}CurrencyModValues"), 2)]);
+    e.count_taken(true);
+    assert_eq!(counts(&e), [(format!("{C}CurrencyModValues"), 2), (MAP.into(), 3)]);
+    // A new start leaves them out until the setting is read.
+    drop(e);
+    let e = desk.engine();
+    assert_eq!(counts(&e).len(), 1);
+}
+
+#[test]
+fn hidden_reads_what_settings_wrote() {
+    use crate::gamedata::{Category, Hidden};
+    let h: Hidden =
+        serde_json::from_str(r#"{"categories":["map","fragment","card"],"items":[{"base":"b","name":"n"}]}"#).unwrap();
+    assert_eq!(h.categories, [Category::Map, Category::Fragment, Category::Card]);
+    assert!(h.hides(Category::Card, "x", "y") && h.hides(Category::Rare, "b", "n") && !h.hides(Category::Rare, "b", "m"));
+    assert_eq!(serde_json::from_str::<Hidden>("{}").unwrap(), Hidden::default());
 }

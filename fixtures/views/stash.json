@@ -67,7 +67,7 @@
           },
           {
             "base": "Metadata/Items/MapFragments/Mortal1",
-            "category": "map",
+            "category": "fragment",
             "chaos": null,
             "count": 4,
             "icon": null,

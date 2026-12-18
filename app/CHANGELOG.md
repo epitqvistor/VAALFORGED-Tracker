@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0
+
+- Leave loot out: Settings, What counts, turns whole kinds off (maps, fragments, divination cards, currency and the
+  rest), and an item's details on the Loot page have "Don't count it". What is left out goes from the loot, its value,
+  the profit, the overlay and the history, older sessions too, and comes back when it is counted again.
+- Settings, Tracking, "Count what other mods pick up": off by default, so only what you click counts. Turn it on with
+  an auto-loot or auto-stash mod or a loot pet. It needs version 0.6.2 of the mod; what older versions wrote counts as
+  clicked.
+- Maps and fragments are two kinds now: Fragments holds fragments, breachstones, logbooks, memories and keys.
+- Version 0.6.2 of the mod no longer counts items the game destroys, such as the ground a Simulacrum wave clears, as
+  picked up. Version 0.6.0 and 0.6.1 did.
+
 ## 0.6.3
 
 - Prices from LE.trade work as well as those from Live Economy; the program now says so, and no longer asks for Live Economy when LE.trade gives the prices. Use one of the two, not both.

@@ -504,3 +504,9 @@ ol, ul { padding: 0; list-style: none; }
   .c-cat, .c-bars, .c-items, .split.right:not(.alone) .c-roll, .split.right:not(.alone) .c-cost { display: none; }
   .three-up { grid-template-columns: 1fr 1fr; }
 }
+
+/* Leaving loot out: the button in an item's details and the list in the settings. */
+.sidepane .leave { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; margin: .1rem 0 1.3rem; }
+.sidepane .leave small { color: var(--mu); line-height: 1.25; }
+.hidden-items { list-style: none; margin: .3rem 0 0; padding: 0; }
+.hidden-items .line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

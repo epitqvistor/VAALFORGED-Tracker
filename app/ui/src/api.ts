@@ -1,6 +1,6 @@
 // The shapes tracker-core/src/views.rs and src-tauri/src/desk.rs send.
 
-export type Category = "currency" | "scarab" | "card" | "map" | "unique" | "rare" | "other";
+export type Category = "currency" | "scarab" | "card" | "map" | "fragment" | "unique" | "rare" | "other";
 export type Rarity = "normal" | "magic" | "rare" | "unique";
 /** `older`: an estimate, from another time or league or from very different offers. `unpriced`: traded, but without a price. `untraded`: no source. */
 export type Worth = "market" | "older" | "unpriced" | "untraded";
@@ -297,6 +297,10 @@ export interface Settings {
   autoStart: boolean;
   /** Ask GitHub for a newer version when the program starts. */
   checkUpdates: boolean;
+  /** Count what other mods pick up for the player. */
+  countTaken: boolean;
+  /** What is left out of the loot, its value and the history. */
+  hidden: { categories: Category[]; items: { base: string; name: string }[] };
   window: { x: number; y: number; w: number; h: number } | null;
   maximized: boolean;
 }

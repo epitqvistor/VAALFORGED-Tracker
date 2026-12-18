@@ -49,6 +49,14 @@ public sealed class EventLogTests : IDisposable
     }
 
     [Fact]
+    public void What_another_mod_took_is_marked()
+    {
+        var p = new PickupInfo("B", "N", null, 1, "normal", 1, true, "current");
+        Assert.EndsWith(",\"prices\":\"current\",\"taken\":true}", At(TrackerKind.Pickup, 1, pickup: p with { Taken = true }).ToJson());
+        Assert.DoesNotContain("taken", At(TrackerKind.Pickup, 1, pickup: p).ToJson());
+    }
+
+    [Fact]
     public void A_set_of_fragments_opens_an_area_without_a_map()
     {
         var open = new OpenInfo("MapWorldsShapersRealm", "standard", 0, 0, 0, null, [], SpentInfo.Counted([("F", "Fragment")]));

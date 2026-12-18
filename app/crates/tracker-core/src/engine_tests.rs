@@ -7,8 +7,10 @@ use std::io::Write;
 /// Makes a history look like one of version 1.
 const TO_1: &str =
     "alter table pickups drop column priced; drop table costs; alter table runs drop column opened; pragma user_version = 1";
-/// Comes before the others: what version 4 added.
-const TO_3: &str = "alter table runs drop column kills_normal; alter table runs drop column kills_magic;
+/// Comes before the others: what version 5 added.
+const TO_4: &str = "alter table pickups drop column taken; pragma user_version = 4;";
+/// What version 4 and 5 added.
+const TO_3: &str = "alter table pickups drop column taken; alter table runs drop column kills_normal; alter table runs drop column kills_magic;
   alter table runs drop column kills_rare; alter table runs drop column kills_unique; alter table runs drop column gold; pragma user_version = 3;";
 const EVENING: &str = include_str!("../../../../fixtures/events/evening.jsonl");
 const RATES: &str = include_str!("../../../../fixtures/rates.json");
@@ -348,6 +350,17 @@ fn a_history_of_version_3_is_kept() {
     assert_eq!(desk.rows("select id, name, opened from runs order by id"), before);
     assert_eq!(desk.rows("select distinct gold, kills_rare from runs"), [[Value::Null, Value::Null]]);
     assert!(desk.0.path().join("history-v3.db").exists());
+}
+
+#[test]
+fn a_history_of_version_4_is_kept() {
+    let desk = played_live();
+    let before = desk.rows("select id, run, t, base, name, count, chaos from pickups order by id");
+    desk.db().execute_batch(TO_4).unwrap();
+    desk.engine().poll().unwrap();
+    assert_eq!(desk.rows("select id, run, t, base, name, count, chaos from pickups order by id"), before);
+    assert_eq!(desk.rows("select distinct taken from pickups"), [[Value::Integer(0)]]);
+    assert!(desk.0.path().join("history-v4.db").exists());
 }
 
 #[test]

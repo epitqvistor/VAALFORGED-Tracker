@@ -176,7 +176,7 @@ pub struct HistoryRow {
     /// Each map's value in Chaos Orbs.
     pub bars: Vec<f64>,
     /// Chaos by category, in the order of `Category::ALL`.
-    pub split: [f64; 7],
+    pub split: [f64; 8],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -397,8 +397,8 @@ fn items<'a>(maps: impl IntoIterator<Item = &'a MapView>) -> usize {
 }
 
 /// Chaos by category, in the order of `Category::ALL`.
-fn split<'a>(maps: impl IntoIterator<Item = &'a MapView>) -> [f64; 7] {
-    let mut sums = [0.0; 7];
+fn split<'a>(maps: impl IntoIterator<Item = &'a MapView>) -> [f64; 8] {
+    let mut sums = [0.0; 8];
     for drop in maps.into_iter().flat_map(|m| &m.drops) {
         sums[drop.category as usize] += drop.chaos.unwrap_or(0.0);
     }
@@ -681,7 +681,8 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
     let mut best: Option<(f64, Drop)> = None;
     let mut divine: Option<(i64, f64)> = None;
     for run in store.runs(row.id)? {
-        let pickups = store.pickups(run.id)?;
+        let mut pickups = store.pickups(run.id)?;
+        pickups.retain(|p| (data.counts_taken() || !p.taken) && !data.hides(&p.base, &p.name, p.rarity));
         let map = map_view(store, data, run, &pickups, now, heard)?;
         for (p, d) in pickups.iter().zip(&map.drops) {
             let Some(chaos) = p.chaos else { continue };

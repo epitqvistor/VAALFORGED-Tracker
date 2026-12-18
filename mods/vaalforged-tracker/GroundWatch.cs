@@ -10,6 +10,9 @@
 public sealed class GroundWatch<T>(Func<T, int> count, Func<T, T, int> remainder) where T : class
 {
     const double Every = 0.25;
+    /// <summary>This many gone at once with nothing left lying is the game clearing the ground (a Simulacrum wave
+    /// destroys every item on it), not a mod picking items up: those leave what they do not want.</summary>
+    const int Clear = 5;
 
     readonly Dictionary<uint, T> _lying = [];
     readonly HashSet<uint> _now = [];
@@ -95,6 +98,7 @@ public sealed class GroundWatch<T>(Func<T, int> count, Func<T, T, int> remainder
             _clicked.IntersectWith(_now);
             _clickedItems.IntersectWith(_seen);
             _known = true;
+            if (taken is { Count: >= Clear } && lying.Count == 0) return [];
             return taken ?? [];
         }
     }

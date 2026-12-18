@@ -110,6 +110,40 @@ public class GroundWatchTests
         Assert.Empty(Look(true));
     }
 
+    static (uint, Thing)[] Pile(uint from, int n) => [.. Enumerable.Range(0, n).Select(i => (from + (uint)i, new Thing(i, i, "map", 1)))];
+
+    [Fact]
+    public void The_game_clearing_the_whole_ground_is_not_a_pickup()
+    {
+        Look(true, Pile(100, 6));
+        Assert.Empty(Look(true));
+        Assert.Empty(Look(true));
+    }
+
+    [Fact]
+    public void A_clear_takes_the_drops_since_the_last_look_with_it()
+    {
+        Look(true, Pile(100, 3));
+        _watch.Dropped(Chaos);
+        _watch.Dropped(Card);
+        Assert.Empty(Look(true));
+    }
+
+    [Fact]
+    public void Many_taken_with_something_left_lying_still_count()
+    {
+        var pile = Pile(100, 6);
+        Look(true, [.. pile, (200, Card)]);
+        Assert.Equal(6, Look(true, (200, Card)).Count);
+    }
+
+    [Fact]
+    public void A_few_taken_that_empty_the_ground_still_count()
+    {
+        Look(true, Pile(100, 2));
+        Assert.Equal(2, Look(true).Count);
+    }
+
     [Fact]
     public void Looks_four_times_a_second()
     {

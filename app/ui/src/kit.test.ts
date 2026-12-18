@@ -46,7 +46,7 @@ test("what has no price is never written as a number", () => {
 
 test("value by category, in their order", () => {
   const split = splitOf([drop("a", 1, 5), drop("b", 1, 7, { category: "scarab" }), drop("c", 1, null, { category: "unique" })]);
-  expect(split).toEqual([5, 7, 0, 0, 0, 0, 0]);
+  expect(split).toEqual([5, 7, 0, 0, 0, 0, 0, 0]);
   expect(split.length).toBe(CATEGORIES.length);
 });
 
