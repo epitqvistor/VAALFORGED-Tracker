@@ -43,6 +43,7 @@ export function changed(s: Settings, id: string, value: string, checked: boolean
     case "overlayValuableOnly":
     case "kills":
     case "checkUpdates":
+    case "countTaken":
       return { [id]: checked };
     case "feed":
     case "tally":
@@ -91,6 +92,7 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
           ${switched("overlayValuableOnly", "Only valuable pickups", s.overlayValuableOnly)}
           ${line("Place", `<span class="row">${button("move-overlay", "Move it")}${button("reset-overlay", "Back to the start", "quiet")}</span>`, "Of the overlay and the kill counter")}`)}
         ${part("Tracking", `${switched("autoStart", "Start a session by itself", s.autoStart, "When you enter a map and none is running")}
+          ${switched("countTaken", "Count what other mods pick up", s.countTaken, "Turn on if a mod picks loot up for you: auto-loot, auto-stash, a loot pet. Off, only what you click counts.")}
           <p class="soft wrap"><b>Counted:</b> items you pick up from the ground in maps, the gold that comes in, and the monsters you and your minions kill. Every unique monster counts as a boss.</p>
           <p class="soft wrap"><b>Not counted:</b> quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and, in a party, what another mod picks up for you.</p>`)}
         ${part("What counts", `${CATEGORIES.map((c) => switched(`count-${c.id}`, c.label, !s.hidden.categories.includes(c.id))).join("")}

@@ -19,16 +19,25 @@ pub enum Category {
     Currency,
     Scarab,
     Card,
-    /// Maps, and the fragments and other things that open one.
     Map,
+    /// Fragments, and the other things that open a map or an encounter: breachstones, logbooks, memories, keys.
+    Fragment,
     Unique,
     Rare,
     Other,
 }
 
 impl Category {
-    pub const ALL: [Category; 7] =
-        [Category::Currency, Category::Scarab, Category::Card, Category::Map, Category::Unique, Category::Rare, Category::Other];
+    pub const ALL: [Category; 8] = [
+        Category::Currency,
+        Category::Scarab,
+        Category::Card,
+        Category::Map,
+        Category::Fragment,
+        Category::Unique,
+        Category::Rare,
+        Category::Other,
+    ];
 }
 
 /// What the player chose to leave out of the loot, its value and the history: whole kinds, and single items.
@@ -74,6 +83,7 @@ pub struct GameData {
     qualities: HashMap<i64, String>,
     texts: StatTexts,
     hidden: Hidden,
+    counts_taken: bool,
 }
 
 impl GameData {
@@ -128,7 +138,19 @@ impl GameData {
             rows.collect::<Result<Vec<_>, _>>()
         });
         let texts = StatTexts::read(blocks.unwrap_or_default().into_iter().flatten());
-        Ok(GameData { areas, icons, uniques, colours, words, classes, traded, qualities, texts, hidden: Hidden::default() })
+        Ok(GameData {
+            areas,
+            icons,
+            uniques,
+            colours,
+            words,
+            classes,
+            traded,
+            qualities,
+            texts,
+            hidden: Hidden::default(),
+            counts_taken: false,
+        })
     }
 
     pub fn area_name(&self, area: &str) -> Option<&str> {
@@ -156,6 +178,15 @@ impl GameData {
         self.hidden = hidden;
     }
 
+    /// Whether what other mods pick up for the player counts.
+    pub fn count_taken(&mut self, on: bool) {
+        self.counts_taken = on;
+    }
+
+    pub fn counts_taken(&self) -> bool {
+        self.counts_taken
+    }
+
     /// Whether the player left this pickup out.
     pub fn hides(&self, base: &str, name: &str, rarity: Rarity) -> bool {
         (!self.hidden.categories.is_empty() || !self.hidden.items.is_empty())
@@ -172,15 +203,16 @@ impl GameData {
                 Some(Category::Currency)
             }
             Some("DivinationCard") => Some(Category::Card),
-            Some(
-                "Map" | "MapKey" | "MapFragment" | "MiscMapItem" | "Breachstone" | "ExpeditionLogbook" | "MemoryLine"
-                | "VaultKey",
-            ) => Some(Category::Map),
+            Some("Map" | "MapKey") => Some(Category::Map),
+            Some("MapFragment" | "MiscMapItem" | "Breachstone" | "ExpeditionLogbook" | "MemoryLine" | "VaultKey") => {
+                Some(Category::Fragment)
+            }
             Some(_) => None,
             // Added by a mod, so not in client.db.
             None if in_tree("Currency") => Some(Category::Currency),
             None if in_tree("DivinationCards") => Some(Category::Card),
-            None if in_tree("Maps") || in_tree("MapFragments") => Some(Category::Map),
+            None if in_tree("Maps") => Some(Category::Map),
+            None if in_tree("MapFragments") => Some(Category::Fragment),
             None => None,
         };
         by_class.unwrap_or(match rarity {
@@ -397,7 +429,7 @@ mod tests {
         let expect = [
             ("Metadata/Items/Currency/CurrencyModValues", Normal, Category::Currency),
             ("Metadata/Items/Scarabs/ScarabAbyssNew1", Normal, Category::Scarab),
-            ("Metadata/Items/MapFragments/Mortal1", Normal, Category::Map),
+            ("Metadata/Items/MapFragments/Mortal1", Normal, Category::Fragment),
             ("Metadata/Items/Maps/MapKeyTier16", Rare, Category::Map),
             ("Metadata/Items/DivinationCards/DivinationCardDoctor", Normal, Category::Card),
             ("Metadata/Items/Belts/Belt3", Unique, Category::Unique),
@@ -478,7 +510,7 @@ mod tests {
             Some("Art/2DItems/Currency/CurrencyModValues.dds")
         );
         assert_eq!(d.category("Metadata/Items/Scarabs/ScarabDomination4", Rarity::Normal), Category::Scarab);
-        assert_eq!(d.category("Metadata/Items/Expedition/ExpeditionLogbook", Rarity::Magic), Category::Map);
+        assert_eq!(d.category("Metadata/Items/Expedition/ExpeditionLogbook", Rarity::Magic), Category::Fragment);
         assert!(d.traded("Metadata/Items/Scarabs/ScarabDomination4"));
         assert!(!d.traded("Metadata/Items/Rings/Ring15"));
         assert_eq!(d.quality(12), Some("Pack Size"));

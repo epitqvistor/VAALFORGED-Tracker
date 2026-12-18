@@ -119,7 +119,11 @@ You can close the program while you play. The mod keeps writing, and the program
 **Not counted:** quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and, in a party,
 what another mod picks up for you.
 
-**Leave things out:** Settings, What counts, turns whole kinds off, such as maps and fragments or divination cards, and
+**Mods that pick loot up for you** (auto-loot, auto-stash, a loot pet): turn on Settings, Tracking, "Count what other
+mods pick up". Off, which is the default, only what you click counts, so nothing that leaves the ground some other way
+ends up in your loot.
+
+**Leave things out:** Settings, What counts, turns whole kinds off, such as maps, fragments or divination cards, and
 "Don't count it" in an item's details on the Loot page leaves out one item. They go from the loot, its value, the profit,
 the overlay and the history, older sessions too, and come back when you count them again.
 

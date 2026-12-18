@@ -352,6 +352,13 @@ test("each control sets its own setting", () => {
   expect(changed(settings, "unknown", "1", true)).toBeNull();
 });
 
+test("what other mods pick up counts only when it is turned on", async () => {
+  expect(changed(settings, "countTaken", "on", true)).toEqual({ countTaken: true });
+  await open(settingsPage(ctx.app, () => "ok"));
+  expect(document.querySelector<HTMLInputElement>('[data-in="countTaken"]')!.checked).toBe(false);
+  expect(texts(".part h2 span, .line > div > span")).toContain("Count what other mods pick up");
+});
+
 test("a kind of loot is left out and counted again", () => {
   expect(changed(settings, "count-map", "on", false)).toEqual({ hidden: { categories: ["map"], items: [] } });
   const out = { ...settings, hidden: { categories: ["map", "card"] as Category[], items: [] } };
@@ -366,6 +373,7 @@ test("the items left out are listed in the settings and counted again from there
   expect(texts(".hidden-items li span")).toEqual(["Map (Tier 16)", "Other"]);
   expect(document.querySelector<HTMLInputElement>('[data-in="count-map"]')!.checked).toBe(false);
   expect(document.querySelector<HTMLInputElement>('[data-in="count-card"]')!.checked).toBe(true);
+  expect(document.querySelector<HTMLInputElement>('[data-in="count-fragment"]')!.checked).toBe(true);
   await click(p, '[data-do="unhide"][data-id="0"]');
   expect(f.app.change).toHaveBeenCalledWith({ hidden: { categories: ["map"], items: [{ base: "b", name: "Other" }] } });
 });
@@ -439,7 +447,7 @@ test("a slow answer for a session left behind does not replace the new one", asy
 });
 
 test("loot: no price is not a value of 0, and finds are asked for by session and rarity and read again", async () => {
-  const none = { ...rows[0]!, id: 8, chaos: null, split: [0, 0, 0, 0, 0, 0, 0] };
+  const none = { ...rows[0]!, id: 8, chaos: null, split: [0, 0, 0, 0, 0, 0, 0, 0] };
   const f = fakeApp({ ...answers, get_history: [{ ...rows[0]!, id: 9 }, none] });
   const p = await open(lootPage(f.app));
   const tips = [...document.querySelectorAll('[data-k="by-session"] [data-tip]')].map((e) => e.getAttribute("data-tip")!);

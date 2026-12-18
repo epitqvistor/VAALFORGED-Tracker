@@ -7,8 +7,9 @@ public enum TrackerKind { Enter, Leave, Pickup, Completed, Alive, Craft, Open, T
 /// <param name="Word">A unique's name: the HASH32 of its row in the client's Words table.</param>
 /// <param name="Prices">"standard" or "current": the table this server's Currency Exchange trades the character's league by.</param>
 /// <param name="Foulborn">The unique has Foulborn modifiers, which give it another worth.</param>
+/// <param name="Taken">Another mod picked it up for the player: it left the ground without the player's click.</param>
 public sealed record PickupInfo(string Base, string Name, uint? Word, int Count, string Rarity, int ItemLevel, bool Identified, string Prices,
-    bool Foulborn = false);
+    bool Foulborn = false, bool Taken = false);
 
 /// <summary>A currency item used on a map. <paramref name="From"/> and <paramref name="To"/> tell which map it was before and after, so that
 /// the program can add up what was spent on one map until it is opened.</summary>
@@ -76,6 +77,7 @@ public sealed record TrackerEvent(TrackerKind Kind, long T, string Character, st
                 w.WriteBoolean("identified", p.Identified);
                 w.WriteString("prices", p.Prices);
                 if (p.Foulborn) w.WriteBoolean("foulborn", true);
+                if (p.Taken) w.WriteBoolean("taken", true);
             }
             if (Craft is { } c)
             {

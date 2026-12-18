@@ -26,6 +26,7 @@ fn loot(name: &str) -> Pickup {
         identified: true,
         prices: PriceTable::Current,
         foulborn: false,
+        taken: false,
     }
 }
 

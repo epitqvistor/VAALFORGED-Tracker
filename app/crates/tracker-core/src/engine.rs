@@ -200,6 +200,11 @@ impl Engine {
         self.data.hide(hidden);
     }
 
+    /// Counts what other mods pick up for the player, or leaves it out of every view, the history's too.
+    pub fn count_taken(&mut self, on: bool) {
+        self.data.count_taken(on);
+    }
+
     pub fn store(&self) -> &Store {
         &self.store
     }

@@ -120,6 +120,9 @@ pub struct Pickup {
     pub prices: PriceTable,
     #[serde(default)]
     pub foulborn: bool,
+    /// Another mod picked it up for the player: it left the ground without the player's click.
+    #[serde(default)]
+    pub taken: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -175,6 +178,7 @@ mod tests {
             identified: true,
             prices: PriceTable::Current,
             foulborn: false,
+            taken: false,
         };
         let taken = |base: &str, name: &str, count| Taken { base: base.into(), name: name.into(), count };
         let open = Open {
@@ -246,5 +250,13 @@ mod tests {
         let line = r#"{"v":1,"e":"pickup","t":1,"character":"A","league":"S","area":"X","seed":4294967295,"base":"B","name":"Leather Belt","word":3900067093,"count":1,"rarity":"unique","itemLevel":83,"identified":true,"prices":"standard"}"#;
         let EventKind::Pickup(p) = parse_line(line).unwrap().kind else { panic!() };
         assert_eq!((p.word, p.rarity, p.prices), (Some(3900067093), Rarity::Unique, PriceTable::Standard));
+        assert!(!p.taken);
+    }
+
+    #[test]
+    fn what_another_mod_took_is_read() {
+        let line = r#"{"v":1,"e":"pickup","t":1,"character":"A","league":"S","area":"X","seed":4,"base":"B","name":"N","word":null,"count":1,"rarity":"normal","itemLevel":1,"identified":true,"prices":"current","taken":true}"#;
+        let EventKind::Pickup(p) = parse_line(line).unwrap().kind else { panic!() };
+        assert!(p.taken);
     }
 }

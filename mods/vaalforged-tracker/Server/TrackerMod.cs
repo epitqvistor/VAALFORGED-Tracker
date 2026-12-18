@@ -132,7 +132,7 @@ public sealed class TrackerMod : IMod, IDisposable
     {
         if (player.Closed || (player.LeavingArea && !leaving) || player.Instance is not { } area) return;
         var lying = area.Ground.All().Where(g => Counts(g.Item)).ToList();
-        foreach (var (ground, count) in WatchOf(player).Look(lying, alone: area.Connections <= 1)) WritePickup(player, ground, count);
+        foreach (var (ground, count) in WatchOf(player).Look(lying, alone: area.Connections <= 1)) WritePickup(player, ground, count, taken: true);
     }
 
     // Runs after every read of client messages: nothing is allocated unless there is something to do.
@@ -231,12 +231,12 @@ public sealed class TrackerMod : IMod, IDisposable
         foreach (var (ground, count) in LedgerOf(player).Settle(new GroundOf(player), Now, leaving)) WritePickup(player, ground, count);
     }
 
-    void WritePickup(Player player, WorldItemObject ground, int count)
+    void WritePickup(Player player, WorldItemObject ground, int count, bool taken = false)
     {
         var item = ground.Item;
         if (Program.Items.ByHash(item.TypeHash) is not { } type) return;
         Write(player, TrackerKind.Pickup, pickup: new(type.Id, type.Name, WordOf(item), count, RarityOf(item), item.ItemLevel, item.Identified,
-            PricesFor(player), IsFoulborn(item)));
+            PricesFor(player), IsFoulborn(item), taken));
     }
 
     /// <summary>Also before it is identified: the program needs the name to find the price.</summary>

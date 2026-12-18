@@ -113,6 +113,7 @@ impl Desk {
             Ok(mut engine) => {
                 engine.start_by_hand(!self.settings.auto_start);
                 engine.hide(self.settings.hidden.clone());
+                engine.count_taken(self.settings.count_taken);
                 self.engine = Some(engine);
                 Setup::Ready
             }
@@ -136,6 +137,7 @@ impl Desk {
         if let Some(engine) = &mut self.engine {
             engine.start_by_hand(!self.settings.auto_start);
             engine.hide(self.settings.hidden.clone());
+            engine.count_taken(self.settings.count_taken);
         }
     }
 
