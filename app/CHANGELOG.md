@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- Uniques, maps and gems are priced by the league poe.ninja follows now when the price mod names one it no longer
+  lists. LE.trade names Allflame, a league that is over: its offers froze when it ended, with some uniques at a hundred
+  times what they cost now. Prices already counted stay as they were.
+
 ## 0.7.0
 
 - Leave loot out: Settings, What counts, turns whole kinds off (maps, fragments, divination cards, currency and the
