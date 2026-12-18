@@ -47,16 +47,19 @@ export function lootPage(app: App): Page {
         ${r.unit === null ? "" : `<div><dt>One of them then</dt><dd>${money(r.unit, divine)}</dd></div>`}
         ${r.now === null ? "" : `<div><dt>One of them now</dt><dd>${money(r.now, divine)}${moved ? ` <small>${moved}</small>` : ""}</dd></div>`}
       </dl>
+      <p class="leave">${button("hide-item", "Don't count it", "quiet")}<small>Leaves it out of the loot, its value and your history. Settings can count it again.</small></p>
       ${r.trend.length > 2 ? part("Price, last hours", `<div class="sparkbox">${spark(r.trend)}<span>${money(Math.max(...r.trend), null)}</span><span>${money(Math.min(...r.trend), null)}</span></div>`) : ""}
       ${part(finds.length >= 200 ? "Last 200 finds" : "Every find", `<ol class="log wide">${finds.map((f, i) => `<li data-k="${f.t}-${i}"><time>${day(f.t)}, ${time(f.t)}</time><span>${f.count > 1 ? `${count(f.count)} in ` : ""}<b>${esc(f.map)}</b></span><i class="worth">${f.chaos === null ? "" : money(f.chaos, f.divine)}</i></li>`).join("")}</ol>`)}</div></aside>`;
   };
 
+  const read = async () => {
+    [runs, sessions] = await Promise.all([app.call<RunView[]>("get_runs"), sessionValues(app)]);
+    session = stillThere(runs, session);
+    await fetchLoot();
+  };
+
   return {
-    async load() {
-      [runs, sessions] = await Promise.all([app.call<RunView[]>("get_runs"), sessionValues(app)]);
-      session = stillThere(runs, session);
-      await fetchLoot();
-    },
+    load: read,
     html() {
       if (!all) return "";
       const line = "Everything you picked up in maps.";
@@ -106,6 +109,14 @@ export function lootPage(app: App): Page {
       else if (what === "sort") sort = resort(sort, b.dataset.id!, !!b.dataset.down);
       else if (what === "more") limit += PAGE;
       else if (what === "unpick") chosen = null;
+      else if (what === "hide-item" && chosen) {
+        const h = app.settings.hidden;
+        const hidden = { ...h, items: [...h.items, { base: chosen.base, name: chosen.name }] };
+        app.change({ hidden });
+        await app.call("save_settings", { settings: { ...app.settings, hidden } });
+        chosen = null;
+        await read();
+      }
       else if (what === "item") {
         const r = all!.rows.find((x) => id(x) === b.dataset.k)!;
         if (chosen === r) chosen = null;

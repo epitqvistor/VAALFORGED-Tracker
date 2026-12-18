@@ -297,6 +297,8 @@ export interface Settings {
   autoStart: boolean;
   /** Ask GitHub for a newer version when the program starts. */
   checkUpdates: boolean;
+  /** What is left out of the loot, its value and the history. */
+  hidden: { categories: Category[]; items: { base: string; name: string }[] };
   window: { x: number; y: number; w: number; h: number } | null;
   maximized: boolean;
 }

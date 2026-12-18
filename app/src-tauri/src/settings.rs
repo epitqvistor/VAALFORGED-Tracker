@@ -105,6 +105,8 @@ pub struct Settings {
     pub auto_start: bool,
     /// Ask GitHub for a newer version when the program starts.
     pub check_updates: bool,
+    /// What the player leaves out of the loot and its value.
+    pub hidden: tracker_core::gamedata::Hidden,
     /// The main window in screen pixels.
     pub window: Option<Rect>,
     pub maximized: bool,
@@ -129,6 +131,7 @@ impl Default for Settings {
             currency: Currency::Auto,
             auto_start: true,
             check_updates: true,
+            hidden: Default::default(),
             window: None,
             maximized: false,
         }
@@ -255,6 +258,10 @@ mod tests {
             currency: Currency::Chaos,
             auto_start: false,
             check_updates: false,
+            hidden: tracker_core::gamedata::Hidden {
+                categories: vec![tracker_core::gamedata::Category::Map],
+                items: vec![tracker_core::gamedata::HiddenItem { base: "b".into(), name: "n".into() }],
+            },
             window: Some(Rect { x: -1500, y: 20, w: 1292, h: 1004 }),
             maximized: true,
         };
@@ -295,6 +302,7 @@ mod tests {
         assert_eq!((s.overlay_scale, s.overlay_pos, s.maximized), (1.2, Some((0.3, 0.7)), true));
         assert_eq!(s.window, Some(Rect { x: 1, y: 2, w: 1300, h: 1010 }));
         assert_eq!((s.overlay_mode, s.overlay_opacity, s.auto_start), (OverlayMode::Compact, 1.0, true));
+        assert_eq!(s.hidden, Default::default());
         assert_eq!((s.kills, s.kills_pos, s.overlay_parts.tally, s.check_updates), (true, None, true, true));
     }
 

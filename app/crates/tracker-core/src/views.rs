@@ -681,7 +681,8 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
     let mut best: Option<(f64, Drop)> = None;
     let mut divine: Option<(i64, f64)> = None;
     for run in store.runs(row.id)? {
-        let pickups = store.pickups(run.id)?;
+        let mut pickups = store.pickups(run.id)?;
+        pickups.retain(|p| !data.hides(&p.base, &p.name, p.rarity));
         let map = map_view(store, data, run, &pickups, now, heard)?;
         for (p, d) in pickups.iter().zip(&map.drops) {
             let Some(chaos) = p.chaos else { continue };

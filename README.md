@@ -45,7 +45,7 @@ You also need:
    which a LocalExile release needs; a LocalExile source checkout can also build it from `mods/vaalforged-tracker`.
    Without Waypoint, extract that zip into `Mods/Binaries/vaalforged-tracker/`.
 2. Install and turn on **Live Economy** as well, for the prices. If you play with LE.trade, skip this: LE.trade gives the prices, and Live Economy must then stay off.
-3. Download the installer, `Vaalforged.Tracker_0.6.3_x64-setup.exe`, from the
+3. Download the installer, `Vaalforged.Tracker_0.7.0_x64-setup.exe`, from the
    [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
@@ -118,6 +118,10 @@ You can close the program while you play. The mod keeps writing, and the program
 **Counted:** items you pick up from the ground in maps, gold that comes in while you are in a map, and kills.
 **Not counted:** quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and, in a party,
 what another mod picks up for you.
+
+**Leave things out:** Settings, What counts, turns whole kinds off, such as maps and fragments or divination cards, and
+"Don't count it" in an item's details on the Loot page leaves out one item. They go from the loot, its value, the profit,
+the overlay and the history, older sessions too, and come back when you count them again.
 
 The program keeps its history, settings and converted pictures in `%APPDATA%\Vaalforged Tracker`.
 Versions 0.3 and 0.5 convert an older history once and leave a copy of it there as `history-v1.db`, `history-v2.db` or `history-v3.db`.

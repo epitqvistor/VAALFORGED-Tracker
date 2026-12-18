@@ -4,7 +4,7 @@ use crate::events::Rarity;
 use crate::rules::{AreaKind, Areas};
 use crate::texts::StatTexts;
 use rusqlite::{Connection, OpenFlags};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -13,7 +13,7 @@ use std::path::Path;
 pub struct DataError(#[from] rusqlite::Error);
 
 /// The order is the one the windows list them in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Category {
     Currency,
@@ -29,6 +29,27 @@ pub enum Category {
 impl Category {
     pub const ALL: [Category; 7] =
         [Category::Currency, Category::Scarab, Category::Card, Category::Map, Category::Unique, Category::Rare, Category::Other];
+}
+
+/// What the player chose to leave out of the loot, its value and the history: whole kinds, and single items.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Hidden {
+    pub categories: Vec<Category>,
+    pub items: Vec<HiddenItem>,
+}
+
+/// One kind of item, as the loot lists it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HiddenItem {
+    pub base: String,
+    pub name: String,
+}
+
+impl Hidden {
+    pub fn hides(&self, category: Category, base: &str, name: &str) -> bool {
+        self.categories.contains(&category) || self.items.iter().any(|i| i.base == base && i.name == name)
+    }
 }
 
 struct Area {
@@ -52,6 +73,7 @@ pub struct GameData {
     /// The kinds of quality a chisel gives, by their row: "Pack Size".
     qualities: HashMap<i64, String>,
     texts: StatTexts,
+    hidden: Hidden,
 }
 
 impl GameData {
@@ -106,7 +128,7 @@ impl GameData {
             rows.collect::<Result<Vec<_>, _>>()
         });
         let texts = StatTexts::read(blocks.unwrap_or_default().into_iter().flatten());
-        Ok(GameData { areas, icons, uniques, colours, words, classes, traded, qualities, texts })
+        Ok(GameData { areas, icons, uniques, colours, words, classes, traded, qualities, texts, hidden: Hidden::default() })
     }
 
     pub fn area_name(&self, area: &str) -> Option<&str> {
@@ -128,6 +150,16 @@ impl GameData {
         };
         let own = if rarity == Rarity::Unique { own() } else { None };
         own.or_else(|| self.icons.get(base)).map(String::as_str)
+    }
+
+    pub fn hide(&mut self, hidden: Hidden) {
+        self.hidden = hidden;
+    }
+
+    /// Whether the player left this pickup out.
+    pub fn hides(&self, base: &str, name: &str, rarity: Rarity) -> bool {
+        (!self.hidden.categories.is_empty() || !self.hidden.items.is_empty())
+            && self.hidden.hides(self.category(base, rarity), base, name)
     }
 
     pub fn category(&self, base: &str, rarity: Rarity) -> Category {

@@ -3,7 +3,7 @@ import history from "../../../../fixtures/views/history.json";
 import loot from "../../../../fixtures/views/loot.json";
 import runs from "../../../../fixtures/views/runs.json";
 import stash from "../../../../fixtures/views/stash.json";
-import type { HistoryRow, LootView, RunView, SessionView, StashRow, StashView } from "../api";
+import type { Category, HistoryRow, LootView, RunView, SessionView, StashRow, StashView } from "../api";
 import { drop, fakeApp, map, settings, shown, view } from "../fake";
 import { badge, painting, watchMissingPictures } from "../dom";
 import type { Page } from "../page";
@@ -352,10 +352,41 @@ test("each control sets its own setting", () => {
   expect(changed(settings, "unknown", "1", true)).toBeNull();
 });
 
-test("the settings have their six sections and every control a setting", async () => {
+test("a kind of loot is left out and counted again", () => {
+  expect(changed(settings, "count-map", "on", false)).toEqual({ hidden: { categories: ["map"], items: [] } });
+  const out = { ...settings, hidden: { categories: ["map", "card"] as Category[], items: [] } };
+  expect(changed(out, "count-map", "on", true)).toEqual({ hidden: { categories: ["card"], items: [] } });
+});
+
+test("the items left out are listed in the settings and counted again from there", async () => {
+  const item = { base: "Metadata/Items/Maps/MapKeyTier16", name: "Map (Tier 16)" };
+  const f = fakeApp(answers);
+  f.app.settings = { ...settings, hidden: { categories: ["map"], items: [item, { base: "b", name: "Other" }] } };
+  const p = await open(settingsPage(f.app, () => "ok"));
+  expect(texts(".hidden-items li span")).toEqual(["Map (Tier 16)", "Other"]);
+  expect(document.querySelector<HTMLInputElement>('[data-in="count-map"]')!.checked).toBe(false);
+  expect(document.querySelector<HTMLInputElement>('[data-in="count-card"]')!.checked).toBe(true);
+  await click(p, '[data-do="unhide"][data-id="0"]');
+  expect(f.app.change).toHaveBeenCalledWith({ hidden: { categories: ["map"], items: [{ base: "b", name: "Other" }] } });
+});
+
+test("loot: one item is left out from its details, and the loot is read again", async () => {
+  const f = fakeApp(answers);
+  const p = await open(lootPage(f.app));
+  await click(p, "tbody tr");
+  const r = (loot as LootView).rows.find((x) => document.querySelector(".dethead h2")!.textContent === x.name)!;
+  const asked = f.calls.filter(([n]) => n === "get_loot").length;
+  await click(p, '[data-do="hide-item"]');
+  expect(f.app.change).toHaveBeenCalledWith({ hidden: { categories: [], items: [{ base: r.base, name: r.name }] } });
+  expect(f.calls.some(([n]) => n === "save_settings")).toBe(true);
+  expect(f.calls.filter(([n]) => n === "get_loot").length).toBe(asked + 1);
+  expect(document.querySelector(".dethead")).toBeNull();
+});
+
+test("the settings have their seven sections and every control a setting", async () => {
   await open(settingsPage(ctx.app, () => "ok"));
   clean(document.body);
-  expect(texts(".part h2 span")).toEqual(["General", "Appearance", "Overlay", "Tracking", "Pricing", "Data storage"]);
+  expect(texts(".part h2 span")).toEqual(["General", "Appearance", "Overlay", "Tracking", "What counts", "Pricing", "Data storage"]);
   for (const c of document.querySelectorAll<HTMLInputElement>("[data-in]")) {
     expect(changed(settings, c.dataset.in!, c.value || "1", true), c.dataset.in).not.toBeNull();
   }

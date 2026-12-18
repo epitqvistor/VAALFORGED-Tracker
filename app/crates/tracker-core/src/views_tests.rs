@@ -534,3 +534,40 @@ fn kills_and_gold_of_the_map_and_of_the_session() {
     let (_, quiet) = look(10, |p| p.enter(0, "MapWorldsDunes", 1));
     assert_eq!((quiet.tally, quiet.session.tally), (None, None), "an older mod does not count");
 }
+
+#[test]
+fn hidden_kinds_and_items_count_nowhere_and_come_back() {
+    use crate::gamedata::{Category, Hidden, HiddenItem};
+    const MAP: &str = "Metadata/Items/Maps/MapKeyTier16";
+    const DOCTOR: &str = "Metadata/Items/DivinationCards/DivinationCardDoctor";
+    let desk = Desk::new();
+    let mut p = Player(&desk, "", 0);
+    p.enter(0, "MapWorldsDunes", 1);
+    p.pick(10, MAP, 1, "normal");
+    p.pick(11, &format!("{C}CurrencyModValues"), 2, "normal");
+    p.pick(12, DOCTOR, 1, "normal");
+    p.leave(100);
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    let bases = |e: &crate::engine::Engine| {
+        let v = session(e.store(), e.data(), 1, at(9999), DIV).unwrap().unwrap();
+        let loot = loot(e.store(), e.data(), e.known_prices(), at(9999), &Scope { session: None, map: None }).unwrap();
+        let mut rows: Vec<String> = loot.rows.into_iter().map(|r| r.base).collect();
+        rows.sort();
+        (v.maps[0].drops.iter().map(|d| d.base.clone()).collect::<Vec<_>>(), rows)
+    };
+    e.hide(Hidden { categories: vec![Category::Map], items: vec![HiddenItem { base: DOCTOR.into(), name: DOCTOR.into() }] });
+    let divine = format!("{C}CurrencyModValues");
+    assert_eq!(bases(&e), (vec![divine.clone()], vec![divine.clone()]));
+    e.hide(Hidden::default());
+    assert_eq!(bases(&e).0, [MAP.to_string(), divine, DOCTOR.into()]);
+}
+
+#[test]
+fn hidden_reads_what_settings_wrote() {
+    use crate::gamedata::{Category, Hidden};
+    let h: Hidden = serde_json::from_str(r#"{"categories":["map","card"],"items":[{"base":"b","name":"n"}]}"#).unwrap();
+    assert_eq!(h.categories, [Category::Map, Category::Card]);
+    assert!(h.hides(Category::Card, "x", "y") && h.hides(Category::Rare, "b", "n") && !h.hides(Category::Rare, "b", "m"));
+    assert_eq!(serde_json::from_str::<Hidden>("{}").unwrap(), Hidden::default());
+}

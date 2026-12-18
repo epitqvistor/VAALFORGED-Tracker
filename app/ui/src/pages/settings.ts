@@ -1,7 +1,7 @@
 import { version } from "../../../package.json";
-import type { Currency, FolderCheck, OverlayMode, OverlayParts, Settings, Storage, Theme } from "../api";
+import type { Category, Currency, FolderCheck, OverlayMode, OverlayParts, Settings, Storage, Theme } from "../api";
 import { count, esc, plural } from "../format";
-import { button, head, part, tabs, toggle } from "../kit";
+import { button, CATEGORIES, head, part, tabs, toggle } from "../kit";
 import { folderProblem } from "../notices";
 import type { App, Page } from "../page";
 import { updateLine } from "../updates";
@@ -31,6 +31,11 @@ const bytes = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1024))} KB
 /** The settings after a control was used; `null` when it sets nothing. */
 export function changed(s: Settings, id: string, value: string, checked: boolean): Partial<Settings> | null {
   if (id.startsWith("part-")) return { overlayParts: { ...s.overlayParts, [id.slice(5)]: checked } };
+  if (id.startsWith("count-")) {
+    const kind = id.slice(6) as Category;
+    const others = s.hidden.categories.filter((c) => c !== kind);
+    return { hidden: { ...s.hidden, categories: checked ? others : [...others, kind] } };
+  }
   switch (id) {
     case "animations":
     case "overlay":
@@ -88,6 +93,9 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
         ${part("Tracking", `${switched("autoStart", "Start a session by itself", s.autoStart, "When you enter a map and none is running")}
           <p class="soft wrap"><b>Counted:</b> items you pick up from the ground in maps, the gold that comes in, and the monsters you and your minions kill. Every unique monster counts as a boss.</p>
           <p class="soft wrap"><b>Not counted:</b> quest items, items you dropped yourself, rewards from windows such as opened Stacked Decks, and, in a party, what another mod picks up for you.</p>`)}
+        ${part("What counts", `${CATEGORIES.map((c) => switched(`count-${c.id}`, c.label, !s.hidden.categories.includes(c.id))).join("")}
+          <p class="soft wrap">What you turn off leaves the loot, its value and the profit everywhere, your history too. Turn it on and it comes back. To leave out one item, open it on the Loot page.</p>
+          ${s.hidden.items.length ? `<ul class="hidden-items">${s.hidden.items.map((i, n) => `<li class="line"><span>${esc(i.name)}</span>${button("unhide", "Count again", "quiet", ` data-id="${n}"`)}</li>`).join("")}</ul>` : ""}`)}
         ${part("Pricing", `${line("Write values in", tabs("currency", s.currency, [["auto", "Both"], ["chaos", "Chaos"], ["divine", "Divine"]], "Currency"), s.currency === "auto" ? "Divine Orbs from one of them up, Chaos Orbs below" : "")}
           <label class="line"><div><span>Valuable from</span><small>Lit in tables, shown among the valuable drops</small></div><span class="size"><input type="number" min="1" max="1000000" step="5" data-in="valuableFrom" value="${s.valuableFrom}"><output>chaos</output></span></label>
           <p class="soft wrap">Prices come from the Currency Exchange, kept up to date by the Live Economy mod or by LE.trade: use one of the two, not both. What it does not trade, such as uniques, maps and gems, is priced by poe.ninja. Rares have no price.</p>`)}
@@ -105,6 +113,11 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
         case "currency":
           app.change({ currency: id as Currency });
           return true;
+        case "unhide": {
+          const h = app.settings.hidden;
+          app.change({ hidden: { ...h, items: h.items.filter((_, n) => n !== Number(id)) } });
+          return true;
+        }
         case "reset-overlay":
           await app.call("reset_overlay");
           return true;

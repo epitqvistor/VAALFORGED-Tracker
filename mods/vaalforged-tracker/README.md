@@ -26,7 +26,8 @@ Items another mod picks up for you (Currency Aura, a loot pet, an auto-stash) co
 so the mod notes each item as it drops and looks at the ground four times a second: an item that left it without your
 click was taken for you, even one taken the moment it fell. This only works while you are alone in the area; in a party it
 may have been another player's, so it is not counted. A mod that takes items before they ever reach the ground is not
-seen. An exact answer needs a hook for a finished pickup in LocalExile (`Requires LocalExile Update`).
+seen. When five or more items leave at once and the ground is left empty, the game cleared it (a Simulacrum wave
+destroys every item on the ground), so none of them counts; neither does an item another mod took in that moment. An exact answer needs a hook for a finished pickup in LocalExile (`Requires LocalExile Update`).
 
 Not counted:
 

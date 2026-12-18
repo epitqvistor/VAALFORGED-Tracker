@@ -5,6 +5,12 @@ All notable changes to this mod. Versions follow `<major>.<minor>.<patch>` and m
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-18
+
+### Fixed
+- Items the game destroys are no longer counted as picked up. A Simulacrum wave clears every item off the ground, and
+  0.6.0 and 0.6.1 counted them all: when five or more items go at once and none is left lying, nothing counts.
+
 ## [0.6.1] - 2026-12-18
 
 ### Fixed
