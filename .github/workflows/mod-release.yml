@@ -1,0 +1,56 @@
+# Publishes the mod's release when its tag vaalforged-tracker-v<version> is pushed. A LocalExile release cannot build
+# mods from source, so Waypoint installs the mod there only from this release's zip.
+# The program's own releases are tagged v<version> and stay the repository's latest release: the program finds its
+# updates at releases/latest, so a mod release is never marked latest.
+name: mod-release
+
+on:
+  push:
+    tags: ['vaalforged-tracker-v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      LOCALEXILE_REF: v0.7.3-beta
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.404
+
+      - name: Use that SDK
+        shell: pwsh
+        run: |
+          Set-Content global.json '{ "sdk": { "version": "10.0.404", "rollForward": "disable" } }'
+
+      - name: Check out LocalExile ${{ env.LOCALEXILE_REF }}
+        uses: actions/checkout@v4
+        with:
+          repository: LocalExile/LocalExile
+          ref: ${{ env.LOCALEXILE_REF }}
+          path: localexile
+          fetch-depth: 0
+
+      - name: Build the release zip
+        shell: pwsh
+        run: .github/scripts/build-release.ps1 -Tag "${{ github.ref_name }}" -LocalExileRoot "${{ github.workspace }}\localexile"
+
+      - name: Publish the release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ github.ref_name }}'
+          $version = $tag -replace '^vaalforged-tracker-v', ''
+          $zip = "out/vaalforged-tracker-$version.zip"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) { gh release upload $tag $zip --clobber }
+          else { gh release create $tag $zip --title "Vaalforged Tracker mod $version" --notes-file "out/vaalforged-tracker-$version.md" --latest=false }
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed.' }
