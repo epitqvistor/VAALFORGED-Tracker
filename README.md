@@ -41,6 +41,9 @@ You also need:
 
 1. In Waypoint's **Browse** panel add `https://github.com/epitqvistor/VAALFORGED-Tracker`, install the mod
    **Vaalforged Tracker** and restart LocalExile.
+   Waypoint installs it from the mod's own release (`vaalforged-tracker-v<version>`, with `vaalforged-tracker-<version>.zip`),
+   which a LocalExile release needs; a LocalExile source checkout can also build it from `mods/vaalforged-tracker`.
+   Without Waypoint, extract that zip into `Mods/Binaries/vaalforged-tracker/`.
 2. Install and turn on **Live Economy** as well, for the prices. If you play with LE.trade, skip this: LE.trade gives the prices, and Live Economy must then stay off.
 3. Download the installer, `Vaalforged.Tracker_0.6.3_x64-setup.exe`, from the
    [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
