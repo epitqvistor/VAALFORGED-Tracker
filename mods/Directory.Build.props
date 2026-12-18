@@ -5,7 +5,7 @@
 
     Layout of a mod: <anything>/<id>/Server/<id>.csproj  (+ optional <id>/Client/ for the LECE half).
     It compiles against a LocalExile source checkout pinned to the release players run:
-      LocalExileRoot  -p:LocalExileRoot=<checkout>  (CI: LocalExile v0.7.3-beta); inside the Vaalytics workspace
+      LocalExileRoot  -p:LocalExileRoot=<checkout>  (CI: LocalExile v0.9.1-beta); inside the Vaalytics workspace
                       (a VAALYTICS_WORKSPACE marker above) it defaults to <workspace>/build/LocalExile/
     and writes the server half to:
       DeployRoot set  ->  <DeployRoot>/Mods/Binaries/<id>/     (a LocalExile install or checkout: the Gateway hot-reloads it)
@@ -55,6 +55,6 @@
 
   <Target Name="VaalyticsCheckLocalExile" BeforeTargets="ResolveProjectReferences">
     <Error Condition="!Exists('$(LocalExileDir)src\GameServer.Modding\GameServer.Modding.csproj')"
-           Text="LocalExile sources not found at '$(LocalExileDir)'. Pass -p:LocalExileRoot=&lt;LocalExile v0.7.3-beta checkout&gt; (in the Vaalytics workspace run tools/utilities/setup-build.ps1)." />
+           Text="LocalExile sources not found at '$(LocalExileDir)'. Pass -p:LocalExileRoot=&lt;LocalExile v0.9.1-beta checkout&gt; (in the Vaalytics workspace run tools/utilities/setup-build.ps1)." />
   </Target>
 </Project>
