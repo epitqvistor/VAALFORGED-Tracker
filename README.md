@@ -32,7 +32,7 @@ What mods such as Currency Aura or a loot pet pick up for you counts too, from v
 
 You also need:
 
-- **LocalExile 0.7.3-beta**, the version the mod is built for;
+- **LocalExile 0.9.1-beta** (0.7.3-beta to 0.9.0-beta work too), the versions the mod is built for;
 - **the tracker program** for Windows, from this repository (see below);
 - **Microsoft Edge WebView2**, which Windows 11 already has; the installer downloads it if it is missing;
 - the game in **windowed or borderless** mode, for the overlay.

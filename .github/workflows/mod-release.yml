@@ -15,7 +15,7 @@ jobs:
   release:
     runs-on: windows-latest
     env:
-      LOCALEXILE_REF: v0.7.3-beta
+      LOCALEXILE_REF: v0.9.1-beta
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       GH_TOKEN: ${{ github.token }}

@@ -5,6 +5,13 @@ All notable changes to this mod. Versions follow `<major>.<minor>.<patch>` and m
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-18
+
+### Changed
+- Works with LocalExile 0.9.1-beta, the latest release, and with 0.8.0-beta and 0.9.0-beta: `compatibleClientVersions`
+  lists 0.7.3-beta to 0.9.1-beta, so Waypoint no longer marks it as made for another version. The mod itself is unchanged.
+  CI and the mod release build use LocalExile 0.9.1-beta.
+
 ## [0.6.2] - 2026-12-18
 
 ### Added

@@ -2,7 +2,7 @@
 
 Writes map visits, picked-up items, kills, gold and the contents of your stash to files for the Vaalforged Tracker program.
 
-Author: Vaalytics · Version: see `mod.json` · Works with LocalExile 0.7.3-beta
+Author: Vaalytics · Version: see `mod.json` · Works with LocalExile 0.7.3-beta to 0.9.1-beta
 
 ## What it does
 
@@ -50,7 +50,7 @@ None.
 
 ## Requirements
 
-- LocalExile 0.7.3-beta (listed in `compatibleClientVersions`).
+- LocalExile 0.7.3-beta, 0.8.0-beta, 0.9.0-beta or 0.9.1-beta (listed in `compatibleClientVersions`).
 - No client extension needed.
 - The Vaalforged Tracker program, to see anything. Prices come from the Live Economy mod or LE.trade, and poe.ninja.
 

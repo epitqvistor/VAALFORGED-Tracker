@@ -8,7 +8,7 @@
   the Gateway brings.
   -Tag (vaalforged-tracker-v<version>) fails when mod.json has another version.
   Run from the repository root:
-    .github/scripts/build-release.ps1 -LocalExileRoot ..\LocalExile   (a LocalExile v0.7.3-beta checkout)
+    .github/scripts/build-release.ps1 -LocalExileRoot ..\LocalExile   (a LocalExile v0.9.1-beta checkout)
 #>
 param(
     [string]$Tag,
