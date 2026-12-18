@@ -60,6 +60,9 @@ pub struct Quote {
 pub struct Listing {
     /// When it was asked, UTC milliseconds.
     pub t: i64,
+    /// The league whose offers these are. Empty: kept by a version that did not say.
+    #[serde(default)]
+    pub from: String,
     /// By the unique's own name.
     pub uniques: HashMap<String, Quote>,
     pub items: HashMap<String, Quote>,
@@ -111,18 +114,26 @@ impl Market {
     pub fn renew<E>(&mut self, leagues: &[String], now: i64, mut get: impl FnMut(&str) -> Result<Vec<u8>, E>) -> Result<bool, E> {
         // A clock set back must not keep old prices for good.
         let old = |t: i64, after: i64| !(0..after).contains(&(now - t));
-        let mut news = false;
-        for league in leagues {
-            if self.leagues.get(league).is_none_or(|l| old(l.t, RENEW)) {
-                let listing = offers(league, now, &mut get)?;
-                // A league the site does not know has empty pages; they are not asked again at once either.
-                self.leagues.insert(league.clone(), listing);
-                news = true;
-            }
+        let due: Vec<&String> =
+            leagues.iter().filter(|l| self.leagues.get(*l).is_none_or(|l| old(l.t, RENEW) || l.from.is_empty())).collect();
+        let last_due = old(self.last.t, RENEW_LAST);
+        if due.is_empty() && !last_due {
+            return Ok(false);
         }
-        if old(self.last.t, RENEW_LAST) {
+        let listed = listed(&get(&format!("{SITE}/data/index-state"))?);
+        let newest = listed.first().cloned();
+        for league in due {
+            // A league the site no longer lists is over, and its offers froze when it ended; the newest one's count.
+            let from = match &newest {
+                Some(newest) if !listed.iter().any(|l| l.eq_ignore_ascii_case(league)) => newest,
+                _ => league,
+            };
+            let listing = offers(from, now, &mut get)?;
+            // A league the site does not know has empty pages; they are not asked again at once either.
+            self.leagues.insert(league.clone(), listing);
+        }
+        if last_due {
             let mut last = Listing { t: now, ..Listing::default() };
-            let newest = newest(&get(&format!("{SITE}/data/index-state"))?);
             if let Some(newest) = &newest {
                 last.fill(offers(newest, now, &mut get)?);
             }
@@ -133,9 +144,8 @@ impl Market {
                 }
             }
             self.last = last;
-            news = true;
         }
-        Ok(news)
+        Ok(true)
     }
 }
 
@@ -144,8 +154,8 @@ fn escaped(league: &str) -> String {
     league.bytes().map(|b| if b.is_ascii_alphanumeric() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
-fn offers<E>(league: &str, now: i64, get: &mut impl FnMut(&str) -> Result<Vec<u8>, E>) -> Result<Listing, E> {
-    let league = escaped(league);
+fn offers<E>(from: &str, now: i64, get: &mut impl FnMut(&str) -> Result<Vec<u8>, E>) -> Result<Listing, E> {
+    let league = escaped(from);
     let mut all = |kinds: &[&str]| {
         let mut found = HashMap::new();
         for kind in kinds {
@@ -154,11 +164,11 @@ fn offers<E>(league: &str, now: i64, get: &mut impl FnMut(&str) -> Result<Vec<u8
         }
         Ok(found)
     };
-    Ok(Listing { t: now, uniques: all(&UNIQUES)?, items: all(&ITEMS)? })
+    Ok(Listing { t: now, from: from.into(), uniques: all(&UNIQUES)?, items: all(&ITEMS)? })
 }
 
-/// The league players are in now.
-fn newest(answer: &[u8]) -> Option<String> {
+/// The leagues the site follows now, the one players are in first. Empty when the answer cannot be read.
+fn listed(answer: &[u8]) -> Vec<String> {
     #[derive(Deserialize)]
     struct Index {
         #[serde(rename = "economyLeagues")]
@@ -168,7 +178,7 @@ fn newest(answer: &[u8]) -> Option<String> {
     struct League {
         name: String,
     }
-    Some(serde_json::from_slice::<Index>(answer).ok()?.leagues.into_iter().next()?.name)
+    serde_json::from_slice::<Index>(answer).map(|i| i.leagues.into_iter().map(|l| l.name).collect()).unwrap_or_default()
 }
 
 /// Items from players' offers. Of an item in several versions the most offered one counts: which one lies on the ground the
@@ -266,7 +276,7 @@ pub(crate) mod tests {
         |url| {
             asked.push(url.into());
             Ok(match url {
-                _ if url.ends_with("index-state") => r#"{"economyLeagues":[{"name":"Covens"},{"name":"Standard"}]}"#,
+                _ if url.ends_with("index-state") => r#"{"economyLeagues":[{"name":"Covens"},{"name":"Allflame"},{"name":"Hardcore Allflame"},{"name":"Standard"}]}"#,
                 _ if url.ends_with("league=Allflame&type=UniqueArmour") => OFFERS,
                 _ if url.ends_with("league=Allflame&type=Map") => {
                     r#"{"lines":[{"name":"Map (Tier 16)","chaosValue":2.0,"divineValue":0.0,"listingCount":9000}]}"#
@@ -309,7 +319,7 @@ pub(crate) mod tests {
         assert_eq!(market.renew(&leagues, T + 102 * HOUR, site(&mut asked)), Ok(false));
         assert!(asked.is_empty());
         assert_eq!(market.renew(&leagues, T + 103 * HOUR, site(&mut asked)), Ok(true));
-        assert_eq!(asked.len(), 15, "the leagues that are over are not asked again");
+        assert_eq!(asked.len(), 1 + 15, "the leagues that are over are not asked again");
         asked.clear();
         assert_eq!(market.renew(&leagues, T + HOUR, site(&mut asked)), Ok(true), "the clock was set back");
     }
@@ -342,9 +352,30 @@ pub(crate) mod tests {
         assert_eq!(Market::read(&file), None);
         let (mut market, mut asked) = (Market::default(), Vec::new());
         market.renew(&["Hardcore Allflame".to_string()], T + 100 * HOUR, site(&mut asked)).unwrap();
-        assert!(asked[0].contains("league=Hardcore%20Allflame&"), "{}", asked[0]);
+        assert!(asked[1].contains("league=Hardcore%20Allflame&"), "{}", asked[1]);
         market.write(&file).unwrap();
         assert_eq!(Market::read(&file), Some(market));
+    }
+
+    /// Its offers froze when it ended: a unique could cost a hundred times what it does now.
+    #[test]
+    fn a_league_the_site_no_longer_lists_is_priced_by_the_newest() {
+        let (mut market, mut asked) = (Market::default(), Vec::new());
+        market.renew(&["Settlers".to_string(), "Standard".to_string()], T + 100 * HOUR, site(&mut asked)).unwrap();
+        assert!(!asked.iter().any(|u| u.contains("league=Settlers&")), "not asked");
+        assert!(asked.iter().any(|u| u.contains("league=Standard&")), "Standard is asked as itself");
+        assert_eq!(market.leagues["Settlers"].find("Goldrim", true).unwrap().chaos, 99.0, "Covens' offer");
+    }
+
+    /// An older version kept a league's own offers whether the site still listed it or not.
+    #[test]
+    fn offers_kept_by_an_older_version_are_asked_again() {
+        let mut market = Market::default();
+        market.leagues.insert("Settlers".into(), Listing { t: T, ..Listing::default() });
+        market.last = Listing { t: T, ..Listing::default() };
+        let mut asked = Vec::new();
+        assert_eq!(market.renew(&["Settlers".to_string()], T + HOUR, site(&mut asked)), Ok(true));
+        assert_eq!(market.leagues["Settlers"].find("Goldrim", true).unwrap().chaos, 99.0);
     }
 
     #[test]
