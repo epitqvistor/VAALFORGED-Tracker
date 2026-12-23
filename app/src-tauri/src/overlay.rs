@@ -1,4 +1,4 @@
-//! The windows over the game, the band and the count of kills: where they stand, when they show, and moving them.
+//! The windows over the game, the band, its panel and the count of kills: where they stand, when they show, and moving them.
 
 use crate::Shared;
 use crate::settings::{Currency, OverlayMode, OverlayParts, Rect, Settings};
@@ -7,14 +7,15 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 use tracker_art::Theme;
 use tracker_core::views::OverlayView;
 
-/// The page at 100 %, in its own pixels: the band and the pickups under it. With its panel open it is taller, see `set_height`.
+/// The page at 100 %, in its own pixels: the band and the pickups under it. With gold and kills it is taller, see `set_height`.
 const SIZE: (f64, f64) = (600.0, 204.0);
+const LEAST: f64 = 40.0;
 const TALLEST: f64 = 900.0;
 /// Between the game's upper edge and the band.
 const TOP: i32 = 14;
 
-/// `pos` is where the middle of the overlay without its panel is, from 0 to 1 of the game's window: opening the panel
-/// must not move the band. `height` is what the page takes now.
+/// `pos` is where the middle of the window at its usual height is, from 0 to 1 of the game's window: more rows must not
+/// move its top. `height` is what the page takes now.
 fn place(game: Rect, pos: Option<(f32, f32)>, size: (u32, u32), height: u32, monitors: &[Rect]) -> Rect {
     let (w, h) = (size.0 as i32, size.1 as i32);
     let along = |from: i32, length: i32, part: f32, own: i32| {
@@ -68,7 +69,7 @@ struct Piece {
     stands: Option<(f32, f32)>,
 }
 
-const PIECES: [Piece; 2] = [
+const PIECES: [Piece; 3] = [
     Piece { label: "overlay", page: "overlay.html", title: "Vaalforged Tracker overlay", size: SIZE, stands: None },
     Piece {
         label: "kills",
@@ -76,6 +77,13 @@ const PIECES: [Piece; 2] = [
         title: "Vaalforged Tracker kills",
         size: (312.0, 244.0),
         stands: Some((0.0, 0.4)),
+    },
+    Piece {
+        label: "panel",
+        page: "panel.html",
+        title: "Vaalforged Tracker panel",
+        size: (512.0, 240.0),
+        stands: Some((1.0, 0.4)),
     },
 ];
 
@@ -95,7 +103,7 @@ pub struct Overlay {
     pub moving: bool,
     /// Where the game was last seen.
     game: Option<Rect>,
-    pieces: [Own; 2],
+    pieces: [Own; 3],
 }
 
 #[derive(Serialize)]
@@ -157,8 +165,9 @@ pub fn follow(app: &AppHandle, settings: &Settings, game: Option<Rect>, view: Op
     let over_game = |wanted: bool| wanted && game.is_some() && view.is_some();
     // Without a count there is nothing to show; an older mod does not count.
     let counted = view.is_some_and(|v| v.session.tally.is_some());
-    let wanted = [*moving || over_game(settings.overlay), settings.kills && (*moving || over_game(counted))];
-    let places = [settings.overlay_pos, settings.kills_pos];
+    let band = *moving || over_game(settings.overlay);
+    let wanted = [band, settings.kills && (*moving || over_game(counted)), band && has_panel(settings)];
+    let places = [settings.overlay_pos, settings.kills_pos, settings.panel_pos];
     for (i, piece) in PIECES.iter().enumerate() {
         if let Some(window) = app.get_webview_window(piece.label) {
             let pos = places[i].or(piece.stands);
@@ -166,6 +175,12 @@ pub fn follow(app: &AppHandle, settings: &Settings, game: Option<Rect>, view: Op
         }
     }
     Ok(())
+}
+
+/// Whether the expanded mode's panel has anything to say.
+fn has_panel(settings: &Settings) -> bool {
+    let p = settings.overlay_parts;
+    settings.overlay_mode == OverlayMode::Expanded && (p.session || p.progress || p.loot || p.drops)
 }
 
 /// `page` is `None` for a window that should not be seen.
@@ -242,10 +257,12 @@ fn windows(app: &AppHandle) -> impl Iterator<Item = WebviewWindow> {
     PIECES.iter().filter_map(|p| app.get_webview_window(p.label))
 }
 
-/// From the band's page: how tall what it shows is.
-pub fn set_height(app: &AppHandle, height: f64) {
-    if height.is_finite() {
-        app.state::<Shared>().overlay().pieces[0].height = Some(height.clamp(SIZE.1 / 2.0, TALLEST).ceil());
+/// From a page: how tall what it shows is.
+pub fn set_height(app: &AppHandle, label: &str, height: f64) {
+    if let Some(i) = PIECES.iter().position(|p| p.label == label)
+        && height.is_finite()
+    {
+        app.state::<Shared>().overlay().pieces[i].height = Some(height.clamp(LEAST, TALLEST).ceil());
     }
 }
 
@@ -256,9 +273,9 @@ pub fn start_moving(app: &AppHandle) -> tauri::Result<()> {
 
 /// Gives back the new places, relative to the game, or to the screen when the game was not seen yet; `None` for a window
 /// that was not shown.
-pub fn finish_moving(app: &AppHandle) -> tauri::Result<[Option<(f32, f32)>; 2]> {
-    let mut places = [None; 2];
-    let mut on_screen = [None; 2];
+pub fn finish_moving(app: &AppHandle) -> tauri::Result<[Option<(f32, f32)>; 3]> {
+    let mut places = [None; 3];
+    let mut on_screen = [None; 3];
     for (piece, at) in PIECES.iter().zip(&mut on_screen) {
         if let Some(window) = app.get_webview_window(piece.label) {
             window.set_ignore_cursor_events(true)?;
@@ -274,7 +291,7 @@ pub fn finish_moving(app: &AppHandle) -> tauri::Result<[Option<(f32, f32)>; 2]> 
         if let Some((at, size, screen)) = at
             && own.shown
         {
-            // Without the panel of the band: opening it must not move the band.
+            // At its usual height, as `place` takes it.
             let h = f64::from(size.width) * PIECES[i].size.1 / PIECES[i].size.0;
             let now = Rect { x: at.x, y: at.y, w: size.width as i32, h: h.round() as i32 };
             places[i] = game.or(screen).map(|game| pos_of(now, game));
@@ -329,7 +346,17 @@ mod tests {
     }
 
     #[test]
-    fn the_band_stays_when_the_panel_opens() {
+    fn the_panel_is_there_only_when_expanded_with_something_to_say() {
+        let with = |overlay_mode, overlay_parts| has_panel(&Settings { overlay_mode, overlay_parts, ..Default::default() });
+        let none = OverlayParts { session: false, progress: false, loot: false, drops: false, tally: true, feed: true };
+        assert!(with(OverlayMode::Expanded, OverlayParts::default()));
+        assert!(with(OverlayMode::Expanded, OverlayParts { drops: true, ..none }));
+        assert!(!with(OverlayMode::Expanded, none), "gold and kills belong to the band");
+        assert!(!with(OverlayMode::Compact, OverlayParts::default()));
+    }
+
+    #[test]
+    fn its_top_stays_when_it_grows() {
         let pos = Some((0.3, 0.4));
         let (closed, open) = (place(ONE, pos, SIZE, 200, &[ONE]), place(ONE, pos, SIZE, 420, &[ONE]));
         assert_eq!((closed.x, closed.y), (open.x, open.y));

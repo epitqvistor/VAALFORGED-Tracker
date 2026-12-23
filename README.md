@@ -45,7 +45,7 @@ You also need:
    which a LocalExile release needs; a LocalExile source checkout can also build it from `mods/vaalforged-tracker`.
    Without Waypoint, extract that zip into `Mods/Binaries/vaalforged-tracker/`.
 2. Install and turn on **Live Economy** as well, for the prices. If you play with LE.trade, skip this: LE.trade gives the prices, and Live Economy must then stay off.
-3. Download the installer, `Vaalforged.Tracker_0.7.1_x64-setup.exe`, from the
+3. Download the installer, `Vaalforged.Tracker_0.7.2_x64-setup.exe`, from the
    [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
@@ -90,16 +90,16 @@ version 0.3.0 of the mod on; older ones show no cost. Crafting at the map device
 
 **Gold and kills.** A line under the overlay shows the gold that came in and the monsters killed in this map. The *kill counter* is a
 small window of its own with normal, magic, rare and boss monsters, for the map and the session. Both can be switched off in
-Settings, and **Move overlay** lets you drag both windows. Kills of your minions, totems and traps are yours too. Every unique
+Settings, and **Move it** lets you drag it on its own. Kills of your minions, totems and traps are yours too. Every unique
 monster counts as a boss, rogue exiles included. This needs version 0.5.0 of the mod.
 
 **What pays** holds the maps with one modifier against all your other maps. Single drops swing such numbers a lot, so a difference
 that luck alone could explain is marked with a question mark.
 
 **The overlay** has two modes. *Compact* is the band: this map's time and loot, the number of the map, the session's time and
-value. *Expanded* hangs a panel under it: the session per hour and per map, this map against your average, its loot by category and
-the last valuable drops. Press **Move overlay** in Settings to drag it, change its size and switch its mode; opacity and the parts
-shown are in Settings too. It lets every click through to the game.
+value. *Expanded* adds a panel, a window of its own: the session per hour and per map, this map against your average, its loot by
+category and the last valuable drops. Press **Move it** in Settings to drag the band and the panel, each to its own place, change
+their size and switch the mode; opacity and the parts shown are in Settings too. It lets every click through to the game.
 
 **Prices** are those of the time an item was picked up, give or take three hours. They come from two places:
 

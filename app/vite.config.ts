@@ -8,7 +8,7 @@ export default defineConfig({
     outDir: "../dist",
     emptyOutDir: true,
     target: "chrome120",
-    rolldownOptions: { input: { main: "ui/main.html", overlay: "ui/overlay.html", kills: "ui/kills.html" } },
+    rolldownOptions: { input: { main: "ui/main.html", overlay: "ui/overlay.html", kills: "ui/kills.html", panel: "ui/panel.html" } },
   },
   test: { environment: "happy-dom" },
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.2
+
+- The panel of the expanded overlay is a window of its own: **Move it** in Settings lets you drag the band, the panel and
+  the kill counter each to its own place. The panel starts at the right edge of the game, and the band stays as small as
+  in the compact mode.
+
 ## 0.7.1
 
 - Uniques, maps and gems are priced by the league poe.ninja follows now when the price mod names one it no longer

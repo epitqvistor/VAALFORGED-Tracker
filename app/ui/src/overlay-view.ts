@@ -38,7 +38,7 @@ export function overlayHtml(view: OverlayView | null, now: number, late: number,
     : `<span class="count">${plural(v.maps, "map")}</span><small>${expanded ? "in this session" : `in ${session}`}</small>`;
   const right = `<span class="sum">${worth.text}${orb(worth.orb)}</span><small>${v.inMap ? (expanded ? (v.cost ? `cost ${money(v.cost, v.divine)}` : "in this map") : v.session.chaos === null ? "" : `session ${money(v.session.chaos, v.divine)}`) : "this session"}</small>`;
   return `<div class="ov"><span class="t">${left}</span><span class="med">${badge(v.mapName, v.rune)}</span><span class="v">${right}</span></div>
-    ${panel(v, on, look.parts, expanded)}${look.moving ? moving(look) : look.parts.feed ? feed(v, now, look.valuableOnly) : ""}`;
+    ${tally(v, look.parts)}${look.moving ? moving(look) : look.parts.feed ? feed(v, now, look.valuableOnly) : ""}`;
 }
 
 /** Lights the band up for a pickup, more for a valuable one. Starts again when it is still lit. */
@@ -49,14 +49,22 @@ export function flash(root: HTMLElement, rich: boolean): void {
   root.classList.toggle("rich", rich);
 }
 
-/** Under the band: gold and kills, and when it is expanded the session, this map against the others, what it gave. */
-function panel(v: OverlayView, on: number, chosen: OverlayParts, expanded: boolean): string {
-  const parts: Partial<OverlayParts> = expanded ? chosen : { tally: chosen.tally };
+const cloth = (rows: string[]) => (rows.length ? `<div class="panel" data-k="panel">${rows.join("")}</div>` : "");
+
+/** Under the band, in both modes: gold and kills. */
+function tally(v: OverlayView, parts: OverlayParts): string {
+  if (!parts.tally || !v.tally) return "";
+  return cloth([`<div class="cats"><span>Gold <b>${count(v.tally.gold)}</b></span><span>Killed <b>${count(killed(v.tally))}</b></span></div>`]);
+}
+
+/** The expanded mode's panel, a window of its own: the session, this map against the others, what it gave. */
+export function panelHtml(view: OverlayView | null, late: number, look: Look): string {
+  const v = view ?? (look.moving ? SAMPLE : null);
+  if (!v || look.mode !== "expanded") return "";
+  const on = v.ticking ? late : 0;
+  const { parts } = look;
   const { session: s, divine } = v;
   const rows: string[] = [];
-  if (parts.tally && v.tally) {
-    rows.push(`<div class="cats">${[["Gold", v.tally.gold], ["Killed", killed(v.tally)]].map(([label, n]) => `<span>${label} <b>${count(n as number)}</b></span>`).join("")}</div>`);
-  }
   if (parts.session) {
     const cell = (label: string, text: string) => `<div><small>${label}</small>${text}</div>`;
     rows.push(`<div class="nums">${cell("Session", clock(s.seconds + on))}${cell("Value", money(s.chaos, divine))}${cell("Per hour", s.perHour === null ? `<i>after 10 min</i>` : money(s.perHour, divine))}${cell("Per map", s.average ? money(s.average.chaos, divine) : "–")}${s.cost === null ? cell("Items", s.items.toLocaleString("en-US")) : cell("Profit", gain(profitOf(s), divine))}</div>`);
@@ -72,7 +80,7 @@ function panel(v: OverlayView, on: number, chosen: OverlayParts, expanded: boole
   if (parts.drops && v.valuable.length) {
     rows.push(`<div class="dear">${v.valuable.map((d) => `<span data-k="${d.t}-${esc(d.base)}-${d.count}">${icon(d, 26)}<em>${esc(d.name)}</em><b>${money(d.chaos, divine)}</b></span>`).join("")}</div>`);
   }
-  return rows.length ? `<div class="panel" data-k="panel">${rows.join("")}</div>` : "";
+  return cloth(rows);
 }
 
 function feed(v: OverlayView, now: number, valuableOnly: boolean): string {

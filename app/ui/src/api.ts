@@ -291,6 +291,7 @@ export interface Settings {
   /** The window that counts monsters by rarity. */
   kills: boolean;
   killsPos: [number, number] | null;
+  panelPos: [number, number] | null;
   overlayValuableOnly: boolean;
   valuableFrom: number;
   currency: Currency;

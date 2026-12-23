@@ -96,6 +96,8 @@ pub struct Settings {
     pub kills: bool,
     /// Where its middle is. `None`: at the left edge.
     pub kills_pos: Option<(f32, f32)>,
+    /// Where the middle of the expanded mode's panel is. `None`: at the right edge.
+    pub panel_pos: Option<(f32, f32)>,
     /// Announce valuable pickups only.
     pub overlay_valuable_only: bool,
     /// From this many Chaos Orbs a pickup counts as valuable.
@@ -128,6 +130,7 @@ impl Default for Settings {
             overlay_parts: OverlayParts::default(),
             kills: true,
             kills_pos: None,
+            panel_pos: None,
             overlay_valuable_only: false,
             valuable_from: 20.0,
             currency: Currency::Auto,
@@ -169,7 +172,7 @@ impl Settings {
         let opacity = self.overlay_opacity;
         self.overlay_opacity = if opacity.is_finite() { opacity.clamp(0.4, 1.0) } else { 1.0 };
         self.valuable_from = if self.valuable_from.is_finite() { self.valuable_from.clamp(1.0, 1e6) } else { 20.0 };
-        for pos in [&mut self.overlay_pos, &mut self.kills_pos] {
+        for pos in [&mut self.overlay_pos, &mut self.kills_pos, &mut self.panel_pos] {
             *pos = pos.filter(|(x, y)| (0.0..=1.0).contains(x) && (0.0..=1.0).contains(y));
         }
     }
@@ -256,6 +259,7 @@ mod tests {
             overlay_parts: OverlayParts { loot: false, ..OverlayParts::default() },
             kills: false,
             kills_pos: Some((0.1, 0.6)),
+            panel_pos: Some((0.8, 0.3)),
             overlay_valuable_only: true,
             valuable_from: 75.0,
             currency: Currency::Chaos,
@@ -286,9 +290,10 @@ mod tests {
     fn older_settings_and_odd_numbers_are_accepted() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("settings.json");
-        fs::write(&file, r#"{"theme":"stars","overlayScale":9,"overlayPos":[4,0.5],"later":1}"#).unwrap();
+        fs::write(&file, r#"{"theme":"stars","overlayScale":9,"overlayPos":[4,0.5],"panelPos":[0.5,-1],"later":1}"#).unwrap();
         let s = Settings::load(&file);
         assert_eq!((s.theme, s.animations, s.overlay_scale, s.overlay_pos), (Theme::Stars, true, 1.5, None));
+        assert_eq!(s.panel_pos, None);
     }
 
     /// Settings of 0.1 keep what they say, and the new ones start as the program was before.

@@ -19,7 +19,7 @@ export const map = (id: number, seconds: number, drops: Drop[], more: Partial<Ma
 
 export const settings: Settings = {
   folder: "D:/LocalExile", theme: "red", animations: true, overlay: true, overlayScale: 1, overlayPos: null, overlayMode: "compact", overlayOpacity: 1,
-  overlayParts: { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }, kills: true, killsPos: null, overlayValuableOnly: false, valuableFrom: 20, currency: "auto",
+  overlayParts: { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }, kills: true, killsPos: null, panelPos: null, overlayValuableOnly: false, valuableFrom: 20, currency: "auto",
   autoStart: true, checkUpdates: true, countTaken: false, hidden: { categories: [], items: [] }, window: null, maximized: false,
 };
 
