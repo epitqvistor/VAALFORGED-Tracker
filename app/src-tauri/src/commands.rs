@@ -152,6 +152,7 @@ pub fn save_settings(app: AppHandle, shared: State<Shared>, settings: Settings) 
             maximized: old.maximized,
             overlay_pos: old.overlay_pos,
             kills_pos: old.kills_pos,
+            panel_pos: old.panel_pos,
             ..settings
         };
         desk.settings.tidy();
@@ -169,20 +170,20 @@ pub fn move_overlay(app: AppHandle) -> Answer<()> {
     overlay::start_moving(&app).map_err(|e| e.to_string())
 }
 
-/// Both windows over the game go back to where they were at first.
+/// The windows over the game go back to where they were at first.
 #[tauri::command(async)]
 pub fn reset_overlay(app: AppHandle, shared: State<Shared>) {
     let mut desk = shared.desk();
-    (desk.settings.overlay_pos, desk.settings.kills_pos) = (None, None);
+    (desk.settings.overlay_pos, desk.settings.kills_pos, desk.settings.panel_pos) = (None, None, None);
     desk.save_settings();
     drop(desk);
     crate::publish(&app);
 }
 
-/// From the overlay: how tall its page is.
+/// From the overlay or its panel: how tall the page is.
 #[tauri::command(async)]
-pub fn overlay_height(app: AppHandle, height: f64) {
-    overlay::set_height(&app, height);
+pub fn overlay_height(app: AppHandle, window: WebviewWindow, height: f64) {
+    overlay::set_height(&app, window.label(), height);
 }
 
 /// From the overlay while it is being placed: its mode and size.
@@ -207,10 +208,11 @@ pub fn overlay_ready(app: AppHandle) {
 /// From the overlay: the player is done dragging it.
 #[tauri::command(async)]
 pub fn finish_moving(app: AppHandle, shared: State<Shared>) -> Answer<()> {
-    let [band, kills] = overlay::finish_moving(&app).map_err(|e| e.to_string())?;
+    let [band, kills, panel] = overlay::finish_moving(&app).map_err(|e| e.to_string())?;
     let mut desk = shared.desk();
     desk.settings.overlay_pos = band.or(desk.settings.overlay_pos);
     desk.settings.kills_pos = kills.or(desk.settings.kills_pos);
+    desk.settings.panel_pos = panel.or(desk.settings.panel_pos);
     desk.save_settings();
     Ok(())
 }

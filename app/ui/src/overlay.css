@@ -23,12 +23,13 @@
 .med .face { width: 100%; height: 100%; object-fit: cover; }
 .med .norune { width: 70%; color: var(--rim); }
 
-/* The panel of the expanded mode hangs under the band like a cloth: no box around it, only the rules between its rows. */
+/* Gold and kills hang under the band like a cloth, and the panel of the expanded mode is one in a window of its own: no box, only the rules between the rows. */
 .panel {
   position: absolute; left: 44px; right: 44px; top: 76px; z-index: -1; padding: 12px 44px 6px;
   /* The text stays off the fading edges. */
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bg) 86%, transparent) 34px calc(100% - 34px), transparent);
 }
+.alone .panel { left: 0; right: 0; top: 0; }
 .panel::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--rim), transparent); }
 .panel > div { padding: 7px 0; }
 .panel > div + div { border-top: 1px solid; border-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--rim) 55%, transparent) 20% 80%, transparent) 1; }

@@ -82,7 +82,7 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
         ${part("Appearance", `<div class="looks">${(Object.keys(THEMES) as Theme[]).map((id) => look(id, s.theme)).join("")}</div>
           ${switched("animations", "Animations", s.animations, "Embers, glows and the painting that leans away from the cursor")}`)}
         ${part("Overlay", `${switched("overlay", "Show the overlay in the game", s.overlay, "Needs the game in windowed or borderless mode. Clicks go through it.")}
-          ${line("Mode", tabs("overlay-mode", s.overlayMode, [["compact", "Compact"], ["expanded", "Expanded"]], "Overlay mode"), expanded ? "The map and its loot, with a panel for the session under it" : "The map's time and value, with the session in small")}
+          ${line("Mode", tabs("overlay-mode", s.overlayMode, [["compact", "Compact"], ["expanded", "Expanded"]], "Overlay mode"), expanded ? "The map and its loot, and a panel for the session that you place on its own" : "The map's time and value, with the session in small")}
           ${range("size", "Size", Math.round(s.overlayScale * 100), [80, 150, 5])}
           ${range("opacity", "Opacity", Math.round(s.overlayOpacity * 100), [40, 100, 5])}
           <div class="group"${expanded ? "" : " hidden"}><p class="soft">In the expanded panel</p>${PARTS.map(([id, label]) => toggle(`part-${id}`, label, s.overlayParts[id])).join("")}</div>
@@ -90,7 +90,7 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
           ${switched("kills", "Kill counter", s.kills, "A small window of its own: normal, magic, rare and boss monsters")}
           ${switched("feed", "Tell each pickup", s.overlayParts.feed, "Items slide in under the overlay for 8 seconds")}
           ${switched("overlayValuableOnly", "Only valuable pickups", s.overlayValuableOnly)}
-          ${line("Place", `<span class="row">${button("move-overlay", "Move it")}${button("reset-overlay", "Back to the start", "quiet")}</span>`, "Of the overlay and the kill counter")}`)}
+          ${line("Place", `<span class="row">${button("move-overlay", "Move it")}${button("reset-overlay", "Back to the start", "quiet")}</span>`, "Of the overlay, the expanded panel and the kill counter, each on its own")}`)}
         ${part("Tracking", `${switched("autoStart", "Start a session by itself", s.autoStart, "When you enter a map and none is running")}
           ${switched("countTaken", "Count what other mods pick up", s.countTaken, "Turn on if a mod picks loot up for you: auto-loot, auto-stash, a loot pet. Off, only what you click counts.")}
           <p class="soft wrap"><b>Counted:</b> items you pick up from the ground in maps, the gold that comes in, and the monsters you and your minions kill. Every unique monster counts as a boss.</p>

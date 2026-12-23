@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Drop, OverlayView } from "./api";
 import { morph } from "./dom";
 import { drop as piece } from "./fake";
-import { flash, type Look, overlayHtml } from "./overlay-view";
+import { flash, type Look, overlayHtml, panelHtml } from "./overlay-view";
 
 const drop = (t: number, name: string, chaos: number | null = 2): Drop => piece(name, 2, chaos, { t });
 const view: OverlayView = {
@@ -15,6 +15,12 @@ const look: Look = { mode: "compact", scale: 1, parts: { session: true, progress
 const show = (v: OverlayView | null, now: number, late = 0, more: Partial<Look> = {}) => {
   const el = document.createElement("div");
   el.innerHTML = overlayHtml(v, now, late, { ...look, ...more });
+  return el;
+};
+
+const showPanel = (v: OverlayView | null, late = 0, more: Partial<Look> = {}) => {
+  const el = document.createElement("div");
+  el.innerHTML = panelHtml(v, late, { ...look, mode: "expanded", ...more });
   return el;
 };
 
@@ -55,7 +61,7 @@ test("loot without any price says so instead of 0", () => {
 });
 
 test("expanded: the session, this map against the average, its loot and the last valuable drops", () => {
-  const el = show(view, 10_000, 3, { mode: "expanded" });
+  const el = showPanel(view, 3);
   expect(el.querySelector(".nums")!.textContent).toBe("Session1:00:03Value2.0 divPer hour2.0 divPer map92 cItems70");
   expect([...el.querySelectorAll(".track i")].map((i) => i.getAttribute("style"))).toEqual(["width:24.7%", "width:7.1%"]);
   expect(el.querySelector(".cats")!.textContent).toBe("Currency 45 c");
@@ -64,14 +70,13 @@ test("expanded: the session, this map against the average, its loot and the last
 
 test("expanded: hidden parts are gone, and with all of them the panel", () => {
   const parts = { session: false, progress: false, loot: false, drops: true, tally: false, feed: false };
-  const el = show(view, 10_000, 0, { mode: "expanded", parts });
-  expect(el.querySelectorAll(".panel > div").length).toBe(1);
-  expect(el.querySelector(".feed")).toBeNull();
-  expect(show(view, 10_000, 0, { mode: "expanded", parts: { ...parts, drops: false } }).querySelector(".panel")).toBeNull();
+  expect(showPanel(view, 0, { parts }).querySelectorAll(".panel > div").length).toBe(1);
+  expect(show(view, 10_000, 0, { mode: "expanded", parts }).querySelector(".feed")).toBeNull();
+  expect(showPanel(view, 0, { parts: { ...parts, drops: false } }).querySelector(".panel")).toBeNull();
 });
 
 test("expanded on the first map: no average yet, and no hourly value before 10 minutes", () => {
-  const el = show({ ...view, session: { ...view.session, average: null, perHour: null } }, 10_000, 0, { mode: "expanded" });
+  const el = showPanel({ ...view, session: { ...view.session, average: null, perHour: null } });
   expect(el.querySelector(".prog")).toBeNull();
   expect(el.querySelector(".nums")!.textContent).toContain("after 10 min");
 });
@@ -88,7 +93,7 @@ test("two of the same item in one moment are two lines", () => {
 });
 
 test("expanded: past maps without any price have no average value", () => {
-  const el = show({ ...view, session: { ...view.session, average: { chaos: null, seconds: 450 } } }, 10_000, 0, { mode: "expanded" });
+  const el = showPanel({ ...view, session: { ...view.session, average: { chaos: null, seconds: 450 } } });
   expect(el.textContent).not.toMatch(/-0|average 0 c|average No price/);
   expect(el.textContent).toContain("average 7:30");
 });
@@ -117,7 +122,7 @@ test("the band shows the painting of the map, between maps none", () => {
 });
 
 test("expanded: the profit takes the place of the items once the cost is known", () => {
-  const nums = (cost: number) => show({ ...view, session: { ...view.session, cost } }, 10_000, 0, { mode: "expanded" }).querySelector(".nums")!;
+  const nums = (cost: number) => showPanel({ ...view, session: { ...view.session, cost } }).querySelector(".nums")!;
   expect(nums(368).textContent).toMatch(/Profit\+1\.0 div$/);
   expect(nums(1104).querySelector(".down")!.textContent).toBe("\u22121.0 div");
   expect(show(view, 10_000, 0, { mode: "expanded" }).textContent).toContain("cost 5.4 c");
@@ -131,4 +136,16 @@ test("gold and kills hang under the band in both modes, unless they are switched
   expect(show(counted, 10_000).querySelectorAll(".panel > div"), "nothing else in the compact one").toHaveLength(1);
   expect(show(counted, 10_000, 0, { parts: { ...look.parts, tally: false } }).querySelector(".panel")).toBeNull();
   expect(show(view, 10_000).querySelector(".panel"), "an older mod does not count").toBeNull();
+});
+
+test("the panel is a window of its own: the band never grows with it", () => {
+  expect(show(view, 10_000, 0, { mode: "expanded" }).querySelector(".panel"), "not under the band").toBeNull();
+  expect(showPanel(view).querySelector(".ov, .feed, .move"), "nothing of the band").toBeNull();
+  expect(showPanel({ ...view, tally: { kills: [1, 0, 0, 0], gold: 5 } }).textContent, "gold and kills stay with the band").not.toContain("Gold");
+  expect(showPanel(view, 0, { mode: "compact" }).textContent).toBe("");
+});
+
+test("the panel can be dragged before there is anything to show", () => {
+  expect(showPanel(null).textContent).toBe("");
+  expect(showPanel(null, 0, { moving: true }).querySelector(".nums")).not.toBeNull();
 });
