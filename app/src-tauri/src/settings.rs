@@ -103,6 +103,8 @@ pub struct Settings {
     /// From this many Chaos Orbs a pickup counts as valuable.
     pub valuable_from: f64,
     pub currency: Currency,
+    /// The league whose prices count.
+    pub prices: tracker_core::prices::Whose,
     /// The first map starts a session by itself.
     pub auto_start: bool,
     /// Ask GitHub for a newer version when the program starts.
@@ -134,6 +136,7 @@ impl Default for Settings {
             overlay_valuable_only: false,
             valuable_from: 20.0,
             currency: Currency::Auto,
+            prices: Default::default(),
             auto_start: true,
             check_updates: true,
             count_taken: false,
@@ -165,6 +168,14 @@ impl Settings {
         let new = file.with_extension("json.new");
         fs::write(&new, serde_json::to_vec_pretty(self)?)?;
         fs::rename(new, file)
+    }
+
+    /// Tells the engine what of this is its business.
+    pub fn apply(&self, engine: &mut tracker_core::engine::Engine) {
+        engine.start_by_hand(!self.auto_start);
+        engine.hide(self.hidden.clone());
+        engine.count_taken(self.count_taken);
+        engine.choose_prices(self.prices.clone());
     }
 
     pub fn tidy(&mut self) {
@@ -263,6 +274,7 @@ mod tests {
             overlay_valuable_only: true,
             valuable_from: 75.0,
             currency: Currency::Chaos,
+            prices: tracker_core::prices::Whose::League("Covens".into()),
             auto_start: false,
             check_updates: false,
             count_taken: true,
@@ -311,7 +323,7 @@ mod tests {
         assert_eq!((s.overlay_scale, s.overlay_pos, s.maximized), (1.2, Some((0.3, 0.7)), true));
         assert_eq!(s.window, Some(Rect { x: 1, y: 2, w: 1300, h: 1010 }));
         assert_eq!((s.overlay_mode, s.overlay_opacity, s.auto_start), (OverlayMode::Compact, 1.0, true));
-        assert_eq!((s.hidden, s.count_taken), (Default::default(), false));
+        assert_eq!((s.hidden, s.count_taken, s.prices), (Default::default(), false, tracker_core::prices::Whose::Auto));
         assert_eq!((s.kills, s.kills_pos, s.overlay_parts.tally, s.check_updates), (true, None, true, true));
     }
 

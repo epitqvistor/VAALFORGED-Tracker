@@ -24,7 +24,7 @@ const stashes = stash as unknown as StashView[];
 const HOUR = 3_600_000;
 const answers = {
   get_history: rows, get_runs: allRuns, get_loot: allLoot, get_finds: [], get_stash: stashes, get_session: { ...view, running: false },
-  get_prices: { league: "Allflame", hour: 10 * HOUR, divine: [[8 * HOUR, 360], [9 * HOUR, 364], [10 * HOUR, 369]] },
+  get_prices: { league: "Allflame", hour: 10 * HOUR, divine: [[8 * HOUR, 360], [9 * HOUR, 364], [10 * HOUR, 369]], leagues: ["Allflame"] },
   get_storage: { dir: "D:/data", size: 350_000, sessions: 2, maps: 3, pickups: 12 },
 };
 const PAGES = [overviewPage, sessionPage, mapsPage, lootPage, stashPage, economyPage, historyPage];
@@ -253,12 +253,14 @@ test("the total says how sure it is and what it leaves out", () => {
   expect(document.querySelector(".whole"), "no bar of nothing").toBeNull();
 });
 
-test("the economy names its source, and without one says what to turn on", async () => {
+test("the economy names its source, and says why there is none or nothing newer", async () => {
   await open(economyPage(ctx.app));
   expect(document.querySelector(".head p")!.textContent).toContain("Allflame Currency Exchange prices");
   expect(document.body.textContent).toContain("+2% in 2 hours");
   await open(economyPage(fakeApp({ ...answers, get_prices: null }).app));
-  expect(document.querySelector(".head p")!.textContent).toContain("turn on the Live Economy mod or LE.trade");
+  expect(document.querySelector(".head p")!.textContent).toContain("on their way from GGG");
+  await open(economyPage(fakeApp(answers, { noNewPrices: "it could not be reached" }).app));
+  expect(document.querySelector(".head p")!.textContent).toMatch(/Currency Exchange prices.*There are no newer ones: it could not be reached\.$/);
 });
 
 // ---- history
@@ -359,6 +361,20 @@ test("what other mods pick up counts only when it is turned on", async () => {
   expect(texts(".part h2 span, .line > div > span")).toContain("Count what other mods pick up");
 });
 
+test("whose prices count is a choice of the leagues there are now", async () => {
+  const prices = { league: "Covens", hour: 0, offers: null, divine: [], leagues: ["Covens", "Standard"] };
+  const f = fakeApp({ get_storage: null, get_prices: prices });
+  const p = await open(settingsPage(f.app, () => "ok"));
+  expect(texts('[data-in="prices"] option')).toEqual(["Automatic", "Current league (Covens)", "Covens", "Standard"]);
+  type(p, "prices", "Standard");
+  expect(f.app.change).toHaveBeenCalledWith({ prices: "Standard" });
+  const later = fakeApp({ get_storage: null, get_prices: prices });
+  later.app.settings = { ...settings, prices: "Allflame" };
+  await open(settingsPage(later.app, () => "ok"));
+  expect(texts('[data-in="prices"] option').at(-1)).toBe("Allflame");
+  expect(document.body.textContent).toContain("Allflame is over");
+});
+
 test("a kind of loot is left out and counted again", () => {
   expect(changed(settings, "count-map", "on", false)).toEqual({ hidden: { categories: ["map"], items: [] } });
   const out = { ...settings, hidden: { categories: ["map", "card"] as Category[], items: [] } };
@@ -406,7 +422,7 @@ const at = (id: number, session: number, chaos: number | null, divine: number | 
   ({ ...allRuns[0]!, id, session, sessionName: `S${session}`, sessionStarted: session, name: `Map ${id}`, live: false, chaos, divine, best: null });
 
 test("maps: every value is in Divine Orbs of its own day, written at today's price", async () => {
-  const p = fakeApp({ ...answers, get_runs: [at(1, 1, 100, 100), at(2, 2, 150, 200)], get_prices: { league: "A", hour: 0, divine: [[0, 400]] } });
+  const p = fakeApp({ ...answers, get_runs: [at(1, 1, 100, 100), at(2, 2, 150, 200)], get_prices: { league: "A", hour: 0, divine: [[0, 400]], leagues: ["Allflame"] } });
   const page = await open(mapsPage(p.app));
   await click(page, '[data-do="view"][data-id="runs"]');
   expect(texts("tbody td:last-child")).toEqual(["1.0 div", "300 c"]);
@@ -414,7 +430,7 @@ test("maps: every value is in Divine Orbs of its own day, written at today's pri
 
 test("economy: the bars of the sessions use the same Divine Orb as the total", async () => {
   const two = [2, 1].map((id) => ({ ...rows[0]!, id, maps: 1, chaos: 1000, divine: 200 }));
-  await open(economyPage(fakeApp({ ...answers, get_history: two, get_loot: { ...allLoot, divine: 400 }, get_prices: { league: "A", hour: 0, divine: [[0, 400]] } }).app));
+  await open(economyPage(fakeApp({ ...answers, get_history: two, get_loot: { ...allLoot, divine: 400 }, get_prices: { league: "A", hour: 0, divine: [[0, 400]], leagues: ["Allflame"] } }).app));
   expect(document.querySelector('[data-k="Value per map by session"] [data-tip]')!.getAttribute("data-tip")).toContain("5.0 div");
 });
 

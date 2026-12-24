@@ -3,6 +3,7 @@
 
 pub mod engine;
 pub mod events;
+pub mod exchange;
 pub mod gamedata;
 pub mod market;
 pub mod prices;

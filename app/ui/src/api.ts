@@ -208,6 +208,8 @@ export interface PricesView {
   /** When poe.ninja was asked for the rest; null before the first time. */
   offers: number | null;
   divine: [number, number][];
+  /** The leagues there are prices of, the current one first. */
+  leagues: string[];
 }
 
 export interface Storage {
@@ -230,6 +232,8 @@ export interface AppState {
   notice: Notice | null;
   /** Goes up when the pictures must be fetched again. */
   art: number;
+  /** Why the Currency Exchange's prices could not be renewed. */
+  noNewPrices: string | null;
 }
 
 /** One account's stash in one league, at the prices of now; in the order the mod saw the tabs. */
@@ -267,6 +271,8 @@ export interface StashRow {
 export type Theme = "red" | "stars" | "abyss" | "breach" | "maven" | "delirium";
 export type OverlayMode = "compact" | "expanded";
 export type Currency = "auto" | "chaos" | "divine";
+/** `auto`: those of the league the character plays in; `current`: of the league that runs now; else a league's name. */
+export type Whose = string;
 export interface OverlayParts {
   session: boolean;
   progress: boolean;
@@ -295,6 +301,8 @@ export interface Settings {
   overlayValuableOnly: boolean;
   valuableFrom: number;
   currency: Currency;
+  /** The league whose prices count. */
+  prices: Whose;
   autoStart: boolean;
   /** Ask GitHub for a newer version when the program starts. */
   checkUpdates: boolean;

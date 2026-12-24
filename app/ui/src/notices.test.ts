@@ -7,7 +7,7 @@ const text = (html: string) => {
   el.innerHTML = html.replace(/<\//g, " </");
   return el.textContent!.replace(/\s+/g, " ").trim();
 };
-const state: AppState = { setup: { kind: "ready" }, session: null, lastSaved: null, notice: null, stash: null, art: 1 };
+const state: AppState = { setup: { kind: "ready" }, session: null, lastSaved: null, notice: null, stash: null, art: 1, noNewPrices: null };
 
 test("what the window says before LocalExile is found", () => {
   expect(text(setUp({ ...state, setup: { kind: "needsFolder" } }))).toBe("Where is LocalExile? Choose the folder that holds Client and data. Choose folder");
@@ -20,7 +20,8 @@ test("what the window says before LocalExile is found", () => {
 
 test("notices", () => {
   expect(text(notice({ kind: "modNotRunning" }))).toBe("The tracker mod is not running Install Vaalforged Tracker in Waypoint, then restart LocalExile.");
-  expect(text(notice({ kind: "noPrices" }))).toBe("No prices: turn on the Live Economy mod or LE.trade to see values.");
+  expect(text(notice({ kind: "noPrices" }))).toBe("Prices are on their way from GGG. The first ones take about a minute.");
+  expect(text(notice({ kind: "noPrices" }, "it <b>"))).toBe("No prices: GGG publishes them, but it <b>.");
   expect(text(notice({ kind: "problem", text: "a < b" }))).toBe("a < b");
 });
 

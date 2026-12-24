@@ -4,7 +4,6 @@ use crate::settings::{FolderCheck, Settings, check_folder};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use tracker_core::engine::{Engine, EngineError, Update};
-use tracker_core::events::PriceTable;
 use tracker_core::gamedata::GameData;
 use tracker_core::prices::Prices;
 use tracker_core::reader::event_files;
@@ -25,6 +24,8 @@ pub struct AppState {
     pub stash: Option<i64>,
     /// Goes up when another folder is chosen: its pictures differ.
     pub art: u32,
+    /// Why the Currency Exchange's prices could not be renewed.
+    pub no_new_prices: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -48,7 +49,7 @@ impl AppState {
     pub fn outline(&self) -> String {
         let session = self.session.as_ref().map(|s| (s.id, s.maps.len(), s.maps.iter().any(|m| m.live), &s.asks_about, s.divine));
         let saved = self.last_saved.as_ref().map(|s| (s.id, &s.name));
-        format!("{:?} {session:?} {saved:?} {:?} {} {:?}", self.setup, self.notice, self.art, self.stash)
+        format!("{:?} {session:?} {saved:?} {:?} {} {:?} {:?}", self.setup, self.notice, self.art, self.stash, self.no_new_prices)
     }
 }
 
@@ -76,6 +77,7 @@ pub struct Desk {
     unsaved: Option<String>,
     game_in_front_since: Option<i64>,
     pub art: u32,
+    pub no_new_prices: Option<String>,
 }
 
 impl Desk {
@@ -92,6 +94,7 @@ impl Desk {
             unsaved: None,
             game_in_front_since: None,
             art: 0,
+            no_new_prices: None,
         };
         desk.open_folder();
         desk
@@ -106,14 +109,14 @@ impl Desk {
         };
         self.events = dev_path("TRACKER_EVENTS_DIR").unwrap_or_else(|| folder.join("data/mods/vaalforged-tracker"));
         let engine = GameData::open(&folder.join("data/client.db")).map_err(|e| e.to_string()).and_then(|data| {
-            let prices = Prices::new(folder.join("data/currency-exchange-rates.json")).with_market(self.offers_file());
+            let prices = Prices::new(folder.join("data/currency-exchange-rates.json"))
+                .with_own(self.exchange_files().1)
+                .with_market(self.offers_file());
             Engine::open(&self.dir.join("history.db"), &self.events, prices, data).map_err(|e| e.to_string())
         });
         self.setup = match engine {
             Ok(mut engine) => {
-                engine.start_by_hand(!self.settings.auto_start);
-                engine.hide(self.settings.hidden.clone());
-                engine.count_taken(self.settings.count_taken);
+                self.settings.apply(&mut engine);
                 self.engine = Some(engine);
                 Setup::Ready
             }
@@ -135,9 +138,7 @@ impl Desk {
         let saved = self.settings.save(&self.dir.join("settings.json"));
         self.unsaved = saved.err().map(|e| format!("The settings could not be saved: {e}"));
         if let Some(engine) = &mut self.engine {
-            engine.start_by_hand(!self.settings.auto_start);
-            engine.hide(self.settings.hidden.clone());
-            engine.count_taken(self.settings.count_taken);
+            self.settings.apply(engine);
         }
     }
 
@@ -147,6 +148,11 @@ impl Desk {
 
     fn offers_file(&self) -> PathBuf {
         self.dir.join("market.json")
+    }
+
+    /// The folder of what GGG published for each hour, and the prices made of it.
+    pub fn exchange_files(&self) -> (PathBuf, PathBuf) {
+        (self.dir.join("exchange"), self.dir.join("exchange.json"))
     }
 
     /// Where other prices are kept, and the leagues they are needed for.
@@ -182,11 +188,18 @@ impl Desk {
     }
 
     pub fn state(&mut self, now: i64) -> AppState {
-        let mut state =
-            AppState { setup: self.setup.clone(), session: None, last_saved: None, notice: None, stash: None, art: self.art };
+        let mut state = AppState {
+            setup: self.setup.clone(),
+            session: None,
+            last_saved: None,
+            notice: None,
+            stash: None,
+            art: self.art,
+            no_new_prices: self.no_new_prices.clone(),
+        };
         let Some(engine) = &mut self.engine else { return state };
         let prices = engine.prices();
-        let (priced, divine) = (prices.available(), prices.divine(PriceTable::Current, now));
+        let (priced, divine) = (prices.available(), prices.divine(prices.today(), now));
         let drawn = views::running(engine.store(), engine.data(), now, divine).and_then(|session| {
             state.last_saved = match session {
                 None => views::last_saved(engine.store(), engine.data(), divine)?,
@@ -233,7 +246,8 @@ impl Desk {
 
     /// What a Divine Orb is worth now, for loot from before there were prices.
     pub fn divine(&mut self, now: i64) -> Option<f64> {
-        self.engine.as_mut()?.prices().divine(PriceTable::Current, now)
+        let prices = self.engine.as_mut()?.prices();
+        prices.divine(prices.today(), now)
     }
 
     /// Runs one of the engine's actions for a click.

@@ -2,7 +2,7 @@
 
 use crate::events::{EventKind, Pickup, PriceTable, Rarity};
 use crate::gamedata::GameData;
-use crate::prices::{Price, Priced, Prices, What};
+use crate::prices::{Price, Priced, Prices, What, Whose};
 use crate::reader::{Cursor, EventReader};
 use crate::rules::{Change, Rules, RunId, SessionId};
 use crate::store::{Store, Writer};
@@ -48,12 +48,15 @@ pub struct Engine {
 }
 
 impl Engine {
-    pub fn open(history_db: &Path, events_dir: &Path, prices: Prices, data: GameData) -> Result<Engine, EngineError> {
+    pub fn open(history_db: &Path, events_dir: &Path, mut prices: Prices, data: GameData) -> Result<Engine, EngineError> {
         let store = Store::open(history_db)?;
         let cursor_key = format!("cursor {}", events_dir.display()).to_lowercase();
         let known: Option<Cursor> = store.state(&cursor_key)?;
         let rules = store.state("rules")?;
         let last_line = store.state("last_line")?;
+        if let Some(table) = store.state::<Option<PriceTable>>("played")? {
+            prices.played(table);
+        }
         let counted = if known.is_none() { last_line } else { None };
         let cursor = known.unwrap_or_default();
         Ok(Engine {
@@ -86,8 +89,8 @@ impl Engine {
     fn price_the_rest(&mut self) -> Result<bool, EngineError> {
         let mut found = Vec::new();
         for r in self.store.priceless()? {
-            // Which league's prices these were is not kept; nearly always it is the current one.
-            let price = self.prices.price(What { base: &r.base, name: &r.name, unique: r.unique }, PriceTable::Current, r.t);
+            // Which league's prices these were is not kept; nearly always it is the one played in now.
+            let price = self.prices.price(What { base: &r.base, name: &r.name, unique: r.unique }, self.prices.today(), r.t);
             found.extend(price.map(|p| (r, Price { priced: Priced::Older, ..p })));
         }
         if found.is_empty() {
@@ -95,7 +98,7 @@ impl Engine {
         }
         let tx = self.store.write()?;
         for (row, price) in &found {
-            tx.priced_later(row, *price, self.prices.divine(PriceTable::Current, row.t))?;
+            tx.priced_later(row, *price, self.prices.divine(self.prices.today(), row.t))?;
         }
         tx.commit()?;
         Ok(true)
@@ -114,17 +117,27 @@ impl Engine {
         }
         let mut rules = self.rules.clone();
         let mut last_line = self.last_line;
+        let mut played = None;
         let mut updates = Vec::new();
         let tx = self.store.write()?;
         for event in lines.iter().filter_map(|(e, _)| e.as_ref()).filter(|e| self.counted.is_none_or(|t| e.t > t)) {
             last_line = Some(event.t);
+            if let EventKind::Pickup(p) = &event.kind {
+                played = Some(p.prices);
+            }
             let changes = rules.apply(event, &self.data);
             save(&tx, changes, &self.prices, &self.data, &mut updates)?;
         }
         tx.set_state(&self.cursor_key, &end)?;
         tx.set_state("rules", &rules)?;
         tx.set_state("last_line", &last_line)?;
+        if played.is_some() {
+            tx.set_state("played", &played)?;
+        }
         tx.commit()?;
+        if let Some(table) = played {
+            self.prices.played(table);
+        }
         (self.cursor, self.rules, self.last_line) = (end, rules, last_line);
         Ok(updates)
     }
@@ -211,6 +224,11 @@ impl Engine {
 
     pub fn data(&self) -> &GameData {
         &self.data
+    }
+
+    /// Whose prices count from now on. What was counted already keeps its price.
+    pub fn choose_prices(&mut self, whose: Whose) {
+        self.prices.choose(whose);
     }
 
     /// Reads new prices if there are any.
