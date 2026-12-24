@@ -19,7 +19,7 @@ export const map = (id: number, seconds: number, drops: Drop[], more: Partial<Ma
 
 export const settings: Settings = {
   folder: "D:/LocalExile", theme: "red", animations: true, overlay: true, overlayScale: 1, overlayPos: null, overlayMode: "compact", overlayOpacity: 1,
-  overlayParts: { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }, kills: true, killsPos: null, panelPos: null, overlayValuableOnly: false, valuableFrom: 20, currency: "auto",
+  overlayParts: { session: true, progress: true, loot: true, drops: true, tally: true, feed: true }, kills: true, killsPos: null, panelPos: null, overlayValuableOnly: false, valuableFrom: 20, currency: "auto", prices: "auto",
   autoStart: true, checkUpdates: true, countTaken: false, hidden: { categories: [], items: [] }, window: null, maximized: false,
 };
 
@@ -27,7 +27,7 @@ export const settings: Settings = {
 export function fakeApp(answers: Record<string, unknown> = {}, state: Partial<AppState> = {}) {
   const calls: [string, unknown][] = [];
   const app = {
-    state: { setup: { kind: "ready" }, session: null, lastSaved: null, notice: null, stash: null, art: 1, ...state } as AppState,
+    state: { setup: { kind: "ready" }, session: null, lastSaved: null, notice: null, stash: null, art: 1, noNewPrices: null, ...state } as AppState,
     settings,
     call: async (name: string, args?: unknown) => {
       calls.push([name, args]);

@@ -12,21 +12,19 @@ It has two parts:
 - **The mod** (`mods/vaalforged-tracker/`) runs in the LocalExile server and writes down map changes, pickups, kills, gold and what lies in your stash.
 - **The program** (`app/`) is a Windows application that reads those notes. It shows the session in a window and as an
   overlay over the game. It never touches the game's process: it reads the notes, prices, names and pictures from files.
-  For prices the exchange does not have it asks the website poe.ninja, and for newer versions of itself GitHub.
+  For prices it asks GGG and the website poe.ninja, and for newer versions of itself GitHub.
 
-## Required mods
+## Required mod
 
-For the tracker to work fully you need the tracker mod and **one** of the two price mods, installed and turned on in LocalExile:
+The tracker needs one mod, installed and turned on in LocalExile:
 
 | Mod | Author | Where to get it | What it does for the tracker | Without it |
 |---|---|---|---|---|
 | **Vaalforged Tracker** (`vaalforged-tracker`) | Vaalytics | this repository | writes down your maps, pickups and stash | **nothing works**: no maps, no loot, no overlay |
-| **Live Economy** (`liveeconomy`) | JetStream | [LocalExile-Mods](https://github.com/LocalExile/LocalExile-Mods/tree/main/mods/liveeconomy) | keeps the prices up to date | maps, times and items are still tracked, but nothing has a price; what you found meanwhile is estimated once prices come in |
-| **or LE.trade Bridge** (`le-trade-bridge`) | LE.trade | comes with LE.trade, not from Waypoint | the same, with LE.trade's prices, while its setting "Faustus trades at LE.trade's economy" is on (the default) | as above |
 
-**No other mod is needed**, and neither is the LECE client extender.
-
-Use only one of the two price mods: both write the same prices file and would take turns. Turn it on **before** you start mapping: an item keeps the price it had when you picked it up.
+**No other mod is needed**: from version 0.8.0 the program gets the prices itself, so neither Live Economy nor LE.trade is
+needed for them. If you use one of them for Faustus, keep it; the tracker does not mind. The LECE client extender is not
+needed either.
 
 What mods such as Currency Aura or a loot pet pick up for you counts too, from version 0.6.0 of the mod, while you play alone.
 
@@ -44,12 +42,12 @@ You also need:
    Waypoint installs it from the mod's own release (`vaalforged-tracker-v<version>`, with `vaalforged-tracker-<version>.zip`),
    which a LocalExile release needs; a LocalExile source checkout can also build it from `mods/vaalforged-tracker`.
    Without Waypoint, extract that zip into `Mods/Binaries/vaalforged-tracker/`.
-2. Install and turn on **Live Economy** as well, for the prices. If you play with LE.trade, skip this: LE.trade gives the prices, and Live Economy must then stay off.
-3. Download the installer, `Vaalforged.Tracker_0.7.2_x64-setup.exe`, from the
+2. Download the installer, `Vaalforged.Tracker_0.8.0_x64-setup.exe`, from the
    [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
-4. Start the program and choose your LocalExile folder: the one that holds `Client` and `data`.
+3. Start the program and choose your LocalExile folder: the one that holds `Client` and `data`. The first prices are there
+   after about a minute.
 
 ### Updates
 
@@ -103,11 +101,20 @@ their size and switch the mode; opacity and the parts shown are in Settings too.
 
 **Prices** are those of the time an item was picked up, give or take three hours. They come from two places:
 
-- **Live Economy** or **LE.trade** for everything the Currency Exchange trades.
+- **GGG**, for everything the Currency Exchange trades. Once an hour the program loads what GGG publishes about the official
+  exchange, and works out the prices of Standard and of the current league from the last week. The first time that is about
+  10 MB. Faustus in your game can ask other prices, as those come from LocalExile or from a price mod. While GGG cannot
+  be reached the last known prices stay, and the Economy page says why there are no newer ones.
 - **[poe.ninja](https://poe.ninja)** for the rest: uniques, maps, gems and what the exchange has no price for. The program asks it
   every three hours for the league in those prices. Nothing about you or your loot is sent, only the league's name.
 
-A value marked with ≈ is an estimate: a price of another time, the last price from an earlier league for things that are no longer
+**Prices of** in Settings, Pricing, says whose prices count. **Automatic** takes Standard's for a character in Standard and
+the current league's for all others. **Current league** takes those of the league that runs now, whatever its name, for every
+character, and a league chosen by its name takes that one's. The list holds the leagues GGG has trades of, so a new league
+appears in it by itself; once a chosen league is over, the current one counts. Loot that was counted already keeps its price.
+
+A value marked with ≈ is an estimate: a price of another time, a price from
+the current league for what is hardly traded in Standard, the last price from an earlier league for things that are no longer
 traded, or a unique that comes in versions of very different worth, where the most offered one counts. Five and six links are not
 seen, and a gem counts as one of level 1. A unique has a price before you identify it, from version 0.4.0 of the mod on. Rares,
 plain equipment and the few things nobody offers have no price; they are listed without one and left out of every total. Loot that

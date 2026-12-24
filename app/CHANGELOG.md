@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0
+
+- No price mod is needed any more. The tracker works out the prices itself, once an hour, from what GGG publishes about
+  the official Currency Exchange. Live Economy and LE.trade can stay for Faustus or go; the tracker does not mind. Only
+  when it has no prices of its own, or its own are a day older, does it take those a price mod left in LocalExile.
+- Settings, Pricing, "Prices of": **Automatic** (Standard's for characters in Standard, the current league's for all others,
+  as before), **Current league**, or one league by name for every character. The list holds the leagues that run now, so a
+  new one appears by itself. Loot counted already keeps its price.
+- What is hardly traded, above all in Standard, gets its price of the last week, or an estimate from the current league, marked with ≈.
+- For characters in Standard the totals, the Economy page and "Each now" go by Standard's prices, no longer the league's.
+- When GGG cannot be reached the last known prices stay, and the Economy page says why there are no newer ones.
+
 ## 0.7.2
 
 - The panel of the expanded overlay is a window of its own: **Move it** in Settings lets you drag the band, the panel and

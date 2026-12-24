@@ -2,6 +2,7 @@ import type { HistoryRow, LootRow, LootView, PricesView, RunView } from "../api"
 import { columns, spark } from "../charts";
 import { change, esc, money, plural, when } from "../format";
 import { amount, type Column, empty, head, itemName, part, resort, type Sort, splitOf, table, tip, value } from "../kit";
+import { noPrices } from "../notices";
 import type { App, Page } from "../page";
 import { costList, gain, profitOf, spentOn } from "../profit";
 import { carried, perMap, title } from "../sessions";
@@ -32,8 +33,8 @@ export function economyPage(app: App): Page {
     html() {
       if (!loot) return "";
       const source = prices
-        ? `${esc(prices.league)} Currency Exchange prices, ${when(prices.hour).replace("Today,", "today at").replace("Yesterday,", "yesterday at")}${prices.offers ? "; uniques and maps from poe.ninja" : ""}.`
-        : "No prices: turn on the Live Economy mod or LE.trade to see values.";
+        ? `${esc(prices.league)} Currency Exchange prices, ${when(prices.hour).replace("Today,", "today at").replace("Yesterday,", "yesterday at")}${prices.offers ? "; uniques and maps from poe.ninja" : ""}.${app.state.noNewPrices ? ` There are no newer ones: ${esc(app.state.noNewPrices)}.` : ""}`
+        : esc(noPrices(app.state.noNewPrices));
       if (!loot.maps) return head("Economy", source) + empty("Nothing to add up yet", "The value of your loot is worked out here once you have picked something up.");
       const { divine } = loot;
       const sum = loot.market + loot.older;

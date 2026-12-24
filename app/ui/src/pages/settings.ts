@@ -1,7 +1,7 @@
 import { version } from "../../../package.json";
-import type { Category, Currency, FolderCheck, OverlayMode, OverlayParts, Settings, Storage, Theme } from "../api";
+import type { Category, Currency, FolderCheck, OverlayMode, OverlayParts, PricesView, Settings, Storage, Theme, Whose } from "../api";
 import { count, esc, plural } from "../format";
-import { button, CATEGORIES, head, part, tabs, toggle } from "../kit";
+import { button, CATEGORIES, head, part, select, tabs, toggle } from "../kit";
 import { folderProblem } from "../notices";
 import type { App, Page } from "../page";
 import { updateLine } from "../updates";
@@ -25,6 +25,22 @@ const switched = (id: string, label: string, on: boolean, hint = "") =>
 
 const range = (id: string, label: string, now: number, [min, max, step]: [number, number, number]) =>
   line(label, `<span class="size"><input type="range" min="${min}" max="${max}" step="${step}" data-in="${id}" value="${now}" aria-label="${label}"><output>${now}%</output></span>`);
+
+const KEPT = "Loot keeps the price it was counted with.";
+
+/** What a choice of prices means; a league that is over gives way to the current one. */
+function pricesOf(whose: Whose, leagues: readonly string[]): string {
+  if (whose === "auto") return `Standard's for characters in Standard, the current league's for all others. ${KEPT}`;
+  if (whose === "current") return `Those of the league that runs now, for every character. A new league takes over by itself. ${KEPT}`;
+  if (leagues.length && !leagues.includes(whose)) return `${whose} is over, so the current league's prices count.`;
+  return `For every character. What is seldom traded there is estimated from the current league. ${KEPT}`;
+}
+
+/** The leagues in the list, the chosen one even when there are no prices of it. */
+function choices(whose: Whose, leagues: readonly string[]): [string, string][] {
+  const named = whose === "auto" || whose === "current" || leagues.includes(whose) ? leagues : [...leagues, whose];
+  return [["auto", "Automatic"], ["current", leagues[0] ? `Current league (${leagues[0]})` : "Current league"], ...named.map((l): [string, string] => [l, l])];
+}
 
 const bytes = (n: number) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
@@ -56,6 +72,8 @@ export function changed(s: Settings, id: string, value: string, checked: boolean
       const from = Number(value);
       return value.trim() && from >= 1 && from <= 1e6 ? { valuableFrom: from } : null;
     }
+    case "prices":
+      return { prices: value };
     default:
       return null;
   }
@@ -63,10 +81,13 @@ export function changed(s: Settings, id: string, value: string, checked: boolean
 
 export function settingsPage(app: App, check: () => FolderCheck): Page {
   let storage: Storage | null = null;
+  let leagues: string[] = [];
   let exported = "";
   return {
     async load() {
-      storage = await app.call<Storage>("get_storage").catch(() => null);
+      const [kept, prices] = await Promise.all([app.call<Storage>("get_storage").catch(() => null), app.call<PricesView | null>("get_prices").catch(() => null)]);
+      storage = kept;
+      leagues = prices?.leagues ?? [];
     },
     html() {
       const s = app.settings;
@@ -99,8 +120,9 @@ export function settingsPage(app: App, check: () => FolderCheck): Page {
           <p class="soft wrap">What you turn off leaves the loot, its value and the profit everywhere, your history too. Turn it on and it comes back. To leave out one item, open it on the Loot page.</p>
           ${s.hidden.items.length ? `<ul class="hidden-items">${s.hidden.items.map((i, n) => `<li class="line"><span>${esc(i.name)}</span>${button("unhide", "Count again", "quiet", ` data-id="${n}"`)}</li>`).join("")}</ul>` : ""}`)}
         ${part("Pricing", `${line("Write values in", tabs("currency", s.currency, [["auto", "Both"], ["chaos", "Chaos"], ["divine", "Divine"]], "Currency"), s.currency === "auto" ? "Divine Orbs from one of them up, Chaos Orbs below" : "")}
+          ${line("Prices of", select("prices", s.prices, choices(s.prices, leagues), "Prices of"), esc(pricesOf(s.prices, leagues)))}
           <label class="line"><div><span>Valuable from</span><small>Lit in tables, shown among the valuable drops</small></div><span class="size"><input type="number" min="1" max="1000000" step="5" data-in="valuableFrom" value="${s.valuableFrom}"><output>chaos</output></span></label>
-          <p class="soft wrap">Prices come from the Currency Exchange, kept up to date by the Live Economy mod or by LE.trade: use one of the two, not both. What it does not trade, such as uniques, maps and gems, is priced by poe.ninja. Rares have no price.</p>`)}
+          <p class="soft wrap">Prices come from the official Currency Exchange, once an hour, straight from GGG: no price mod is needed. What Faustus asks in your game can differ. What the exchange does not trade, such as uniques, maps and gems, is priced by poe.ninja. Rares have no price.</p>`)}
         ${part("Data storage", `${usable && storage ? `${line("Saved", `<span class="soft">${bytes(storage.size)}</span>`, `${plural(storage.sessions, "session")}, ${plural(storage.maps, "map")}, ${count(storage.pickups)} pickups`)}
           ${line("Where", "", `<span class="path" title="${esc(storage.dir)}">${esc(storage.dir)}</span>`)}
           ${line("All loot as a table", button("export", "Export CSV"), exported ? `Saved as ${esc(exported)}` : "Opens in Excel and other spreadsheets")}` : `<p class="nothing">Nothing is saved yet.</p>`}`)}

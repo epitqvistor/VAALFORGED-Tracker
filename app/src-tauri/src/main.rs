@@ -294,6 +294,8 @@ fn main() {
             let handle = app.handle().clone();
             std::thread::spawn(move || offers::keep(&handle));
             let handle = app.handle().clone();
+            std::thread::spawn(move || offers::keep_exchange(&handle));
+            let handle = app.handle().clone();
             std::thread::spawn(move || {
                 reshape(&handle);
                 follow(&handle);

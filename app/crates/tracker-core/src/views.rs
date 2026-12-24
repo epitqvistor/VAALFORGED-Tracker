@@ -323,6 +323,8 @@ pub struct PricesView {
     pub offers: Option<i64>,
     /// (UTC milliseconds, chaos)
     pub divine: Vec<(i64, f64)>,
+    /// The leagues there are prices of, the current one first.
+    pub leagues: Vec<String>,
 }
 
 /// Which maps to look at.
@@ -522,7 +524,7 @@ pub fn runs(store: &Store, data: &GameData, now: i64, divine_now: Option<f64>) -
 /// The loot of those maps by kind of item, dearest first. A session's values are carried over to today by the worth of its
 /// Divine Orb, as in the history's total.
 pub fn loot(store: &Store, data: &GameData, prices: &Prices, now: i64, scope: &Scope) -> Result<LootView, EngineError> {
-    let today = prices.divine(crate::events::PriceTable::Current, now);
+    let today = prices.divine(prices.today(), now);
     let mut out =
         LootView { rows: Vec::new(), divine: today, market: 0.0, older: 0.0, unpriced: 0, untraded: 0, seconds: 0, maps: 0 };
     let mut kinds: HashMap<(String, String, Rarity), (LootRow, HashSet<RunId>)> = HashMap::new();
@@ -546,7 +548,7 @@ pub fn loot(store: &Store, data: &GameData, prices: &Prices, now: i64, scope: &S
                     let trend = prices.trend(&d.base);
                     let what = What { base: &d.base, name: &d.name, unique: d.rarity == Rarity::Unique };
                     let row = LootRow {
-                        now: prices.price(what, crate::events::PriceTable::Current, now).map(|p| p.chaos),
+                        now: prices.price(what, prices.today(), now).map(|p| p.chaos),
                         trend: trend.into_iter().map(|(_, chaos)| chaos).collect(),
                         base: d.base,
                         name: d.name,
@@ -626,6 +628,7 @@ pub fn prices(prices: &Prices) -> Option<PricesView> {
         hour,
         offers: prices.offers_from(),
         divine: prices.trend(crate::prices::DIVINE_ORB),
+        leagues: prices.choices(),
     })
 }
 

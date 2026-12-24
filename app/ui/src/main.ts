@@ -103,7 +103,7 @@ function draw(): void {
   document.documentElement.classList.toggle("bare", !usable);
 
   const asks = usable ? state.session?.asksAbout : null;
-  morph($("#note"), asks ? question(asks.hoursAgo) : usable && state.notice ? notice(state.notice) : "");
+  morph($("#note"), asks ? question(asks.hoursAgo) : usable && state.notice ? notice(state.notice, state.noNewPrices) : "");
   const message = $<HTMLDialogElement>("#update");
   // It empties only when it opens again, so that nothing jumps while it goes.
   if (updates.asking) morph(message, updateMessage(updates.now));
@@ -190,7 +190,7 @@ const actions: Record<string, (button: HTMLElement) => unknown> = {
 
 const accept = (next: AppState) => {
   // Another session, or one saved or renamed: what a page has loaded no longer holds.
-  const other = !!state && (next.session?.id !== state.session?.id || next.lastSaved?.id !== state.lastSaved?.id || next.lastSaved?.name !== state.lastSaved?.name || (page === "stash" && next.stash !== state.stash));
+  const other = !!state && (next.session?.id !== state.session?.id || next.lastSaved?.id !== state.lastSaved?.id || next.lastSaved?.name !== state.lastSaved?.name || (next.notice?.kind === "noPrices") !== (state.notice?.kind === "noPrices") || (page === "stash" && next.stash !== state.stash));
   state = next;
   received = performance.now();
   draw();

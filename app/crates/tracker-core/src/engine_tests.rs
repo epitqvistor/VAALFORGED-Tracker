@@ -486,3 +486,23 @@ fn a_unique_without_a_price_gets_one_later() {
     assert_eq!(rows(), [priced, none("Leather Belt"), none("Leather Belt")]);
     assert!(engine.poll().unwrap().is_empty());
 }
+
+#[test]
+fn todays_prices_are_of_the_league_last_played_in() {
+    let desk = played_live();
+    let was = desk.engine().known_prices().today();
+    let last = EVENING.lines().rfind(|l| l.contains("\"e\":\"pickup\"")).unwrap();
+    let mut line: serde_json::Value = serde_json::from_str(last).unwrap();
+    assert_eq!((was, line["prices"].as_str()), (PriceTable::Current, Some("current")));
+    line["t"] = END.into();
+    line["prices"] = "standard".into();
+    desk.write(DAY1, &format!("{line}\n"));
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    assert_eq!(e.known_prices().today(), PriceTable::Standard);
+    drop(e);
+    let mut e = desk.engine();
+    assert_eq!(e.known_prices().today(), PriceTable::Standard, "after a restart, too");
+    e.choose_prices(Whose::Current);
+    assert_eq!(e.prices().source().unwrap().0, "Allflame");
+}
