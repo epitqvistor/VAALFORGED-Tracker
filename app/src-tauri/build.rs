@@ -11,6 +11,7 @@ const COMMANDS: &[&str] = &[
     "answer_question",
     "rename_session",
     "delete_session",
+    "remove_map",
     "get_settings",
     "save_settings",
     "pick_folder",

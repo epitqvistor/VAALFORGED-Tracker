@@ -18,6 +18,8 @@ pub enum EngineError {
     Newer,
     #[error("the running session cannot be deleted")]
     Running,
+    #[error("a saved session keeps at least one map: delete the session instead")]
+    OnlyMap,
 }
 
 pub enum Update {
@@ -165,6 +167,10 @@ impl Engine {
     /// What already happened in the game comes before a click.
     fn by_hand(&mut self, act: impl FnOnce(&mut Rules) -> Vec<Change>) -> Result<(), EngineError> {
         self.poll()?;
+        self.change(act)
+    }
+
+    fn change(&mut self, act: impl FnOnce(&mut Rules) -> Vec<Change>) -> Result<(), EngineError> {
         let mut rules = self.rules.clone();
         let changes = act(&mut rules);
         let tx = self.store.write()?;
@@ -189,6 +195,18 @@ impl Engine {
             self.answer(false)?;
         }
         Ok(self.store.delete(id)?)
+    }
+
+    /// Takes a map out of its session, with its time, loot and cost. Nothing when it is gone already.
+    pub fn remove_map(&mut self, run: RunId) -> Result<(), EngineError> {
+        self.poll()?;
+        let Some((session, maps)) = self.store.session_of(run)? else { return Ok(()) };
+        let only = maps == 1;
+        let running = self.rules.running() == Some(session);
+        if only && !running {
+            return Err(EngineError::OnlyMap);
+        }
+        self.change(|rules| rules.remove_run(run, only))
     }
 
     /// Forgets every session. A copy of the history stays beside it, and a running session starts over.
@@ -276,6 +294,7 @@ fn save(
             Change::VisitOpened { run, area, seed, t } => tx.visit_opened(run, &area, seed, t)?,
             Change::VisitClosed { run, t } => tx.visit_closed(run, t)?,
             Change::RunCompleted { run } => tx.run_completed(run)?,
+            Change::RunRemoved { run } => tx.run_removed(run)?,
             Change::Tallied { run, tally } => tx.tallied(run, tally)?,
             Change::Opened { run, stats, spent } => {
                 tx.run_opened(run, &stats)?;

@@ -255,6 +255,17 @@ impl Store {
             .collect()
     }
 
+    /// The session of a map, and how many maps it has.
+    pub fn session_of(&self, run: RunId) -> rusqlite::Result<Option<(SessionId, i64)>> {
+        self.0
+            .query_row(
+                "select session, (select count(*) from runs o where o.session = r.session) from runs r where id = ?1",
+                [run],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+    }
+
     /// What went into a map, in the order it was written down.
     pub fn costs(&self, run: RunId) -> rusqlite::Result<Vec<CostRow>> {
         self.0
@@ -383,6 +394,10 @@ impl Writer<'_> {
 
     pub fn run_completed(&self, run: RunId) -> rusqlite::Result<()> {
         self.run("update runs set completed = 1 where id = ?1", [run])
+    }
+
+    pub fn run_removed(&self, run: RunId) -> rusqlite::Result<()> {
+        self.run("delete from runs where id = ?1", [run])
     }
 
     pub fn tallied(&self, run: RunId, Tally { kills: [normal, magic, rare, unique], gold }: Tally) -> rusqlite::Result<()> {

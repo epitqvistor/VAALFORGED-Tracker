@@ -268,6 +268,7 @@ fn main() {
             commands::answer_question,
             commands::rename_session,
             commands::delete_session,
+            commands::remove_map,
             commands::get_settings,
             commands::save_settings,
             commands::pick_folder,

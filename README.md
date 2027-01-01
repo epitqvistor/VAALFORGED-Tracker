@@ -42,7 +42,7 @@ You also need:
    Waypoint installs it from the mod's own release (`vaalforged-tracker-v<version>`, with `vaalforged-tracker-<version>.zip`),
    which a LocalExile release needs; a LocalExile source checkout can also build it from `mods/vaalforged-tracker`.
    Without Waypoint, extract that zip into `Mods/Binaries/vaalforged-tracker/`.
-2. Download the installer, `Vaalforged.Tracker_0.9.0_x64-setup.exe`, from the
+2. Download the installer, `Vaalforged.Tracker_0.10.0_x64-setup.exe`, from the
    [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
@@ -67,6 +67,10 @@ one starts, and the tracker asks whether you would rather continue the old one. 
 gold. Use it to test something without ending your session. The mod reports kills and gold every few seconds, so a few
 around the click may land on the other side of it. A map opened more than 8 hours after the pause ends it, and the tracker asks
 as after any long break.
+
+**Remove map**, beside the name of a chosen map, takes that map out of the session with its time, loot and cost, after a question:
+for the map you ran while you forgot to pause. It works in the running session and in a saved one. If you are still in that
+map, or go back to it, the rest of it does not count either. A saved session keeps at least one map; delete the session instead.
 
 **Reset** on the Overview page sets every statistic back to zero, after a question. The old history stays in the data folder as
 `history-before-reset-….db`.

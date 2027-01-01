@@ -25,6 +25,7 @@
     "allow-answer-question",
     "allow-rename-session",
     "allow-delete-session",
+    "allow-remove-map",
     "allow-get-settings",
     "allow-save-settings",
     "allow-pick-folder",

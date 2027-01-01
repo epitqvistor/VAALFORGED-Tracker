@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-map"
+description = "Enables the remove_map command without any pre-configured scope."
+commands.allow = ["remove_map"]
+
+[[permission]]
+identifier = "deny-remove-map"
+description = "Denies the remove_map command without any pre-configured scope."
+commands.deny = ["remove_map"]

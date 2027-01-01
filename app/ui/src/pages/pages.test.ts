@@ -356,6 +356,50 @@ test("rename trims, blank restores the date, escape leaves it", async () => {
   expect(document.querySelector(".rename")).toBeNull();
 });
 
+test("one map is removed from the running session, after a question", async () => {
+  const p = await open(sessionPage(fakeApp({}, { session: { ...view, running: true, maps: [map(1, 60, [drop("Orb", 1, 1)]), map(2, 60, [], { live: true })] } }).app));
+  expect(document.querySelector('[data-do="remove"]'), "all maps are no map").toBeNull();
+  await click(p, '.map[data-id="2"]');
+  await click(p, '[data-do="remove"]');
+  expect(document.querySelector(".ask")!.textContent).toContain("The rest of it will not count either.");
+  await click(p, '.map[data-id="1"]');
+  expect(document.querySelector(".ask"), "another map was not asked about").toBeNull();
+  await click(p, '[data-do="remove"]');
+  expect(document.querySelector(".ask")!.textContent).toBe("Remove this map and its loot? This cannot be undone.");
+  expect(p.escape!()).toBe(true);
+  shown(() => p.html());
+  expect(document.querySelector(".ask")).toBeNull();
+});
+
+test("a removed map is asked of the program by its number, and all maps are shown again", async () => {
+  const f = fakeApp({}, { session: { ...view, running: true, maps: [map(7, 60, [])] } });
+  const p = await open(sessionPage(f.app));
+  await click(p, '.map[data-id="7"]');
+  await click(p, '[data-do="remove"]');
+  await click(p, '[data-do="remove-keep"]');
+  expect(f.calls).toEqual([]);
+  await click(p, '[data-do="remove"]');
+  await click(p, '[data-do="remove-now"]');
+  expect(f.calls).toEqual([["remove_map", { id: 7 }]]);
+  expect(document.querySelector(".dethead h2")!.textContent).toBe("All maps");
+});
+
+test("a saved session is read again without the removed map, and its only map has no such button", async () => {
+  const two = { ...view, running: false, maps: [map(1, 60, []), map(2, 60, [])] };
+  const given: Record<string, unknown> = { ...answers, get_session: two };
+  const f = fakeApp(given);
+  const p = await open(historyPage(f.app));
+  await click(p, "tbody tr");
+  await click(p, '.map[data-id="2"]');
+  await click(p, '[data-do="remove"]');
+  given.get_session = { ...two, maps: [two.maps[0]!] };
+  await click(p, '[data-do="remove-now"]');
+  expect(f.calls.slice(-2)).toEqual([["remove_map", { id: 2 }], ["get_session", { id: view.id }]]);
+  expect(document.querySelectorAll(".maps .map").length).toBe(2);
+  await click(p, '.map[data-id="1"]');
+  expect(document.querySelector('[data-do="remove"]')).toBeNull();
+});
+
 // ---- settings
 
 test("each control sets its own setting", () => {

@@ -47,3 +47,5 @@ Not tried on the development machine either:
     with the same sessions and settings. "Later" leaves everything as it is.
 37. [ ] Press Pause inside a map, pick something up and kill a few monsters, then Resume: none of it is in the session, the map's
     time stood still, and the overlay said "Paused" meanwhile.
+38. [ ] Inside a map, choose it on the Session page and press Remove map: it is gone, what you pick up next and after going out
+    and back in does not count, and the next map counts again.
