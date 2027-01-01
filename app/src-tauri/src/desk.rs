@@ -47,7 +47,8 @@ pub enum Notice {
 impl AppState {
     /// Everything that can change without an event of the mod, except the time.
     pub fn outline(&self) -> String {
-        let session = self.session.as_ref().map(|s| (s.id, s.maps.len(), s.maps.iter().any(|m| m.live), &s.asks_about, s.divine));
+        let session =
+            self.session.as_ref().map(|s| (s.id, s.paused, s.maps.len(), s.maps.iter().any(|m| m.live), &s.asks_about, s.divine));
         let saved = self.last_saved.as_ref().map(|s| (s.id, &s.name));
         format!("{:?} {session:?} {saved:?} {:?} {} {:?} {:?}", self.setup, self.notice, self.art, self.stash, self.no_new_prices)
     }

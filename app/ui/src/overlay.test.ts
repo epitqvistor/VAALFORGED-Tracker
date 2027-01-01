@@ -6,7 +6,7 @@ import { flash, type Look, overlayHtml, panelHtml } from "./overlay-view";
 
 const drop = (t: number, name: string, chaos: number | null = 2): Drop => piece(name, 2, chaos, { t });
 const view: OverlayView = {
-  inMap: true, mapName: "Dunes", rune: null, seconds: 61, ticking: true, chaos: 45.4, divine: 368, cost: 5.4, tally: null, maps: 8,
+  inMap: true, mapName: "Dunes", rune: null, seconds: 61, ticking: true, paused: false, chaos: 45.4, divine: 368, cost: 5.4, tally: null, maps: 8,
   recent: [drop(9_000, "Chaos Orb"), drop(5_000, "Vaal Orb"), drop(1_000, "Exalted Orb")], items: 3,
   split: [{ category: "currency", chaos: 45.4 }], valuable: [drop(8_000, "Divine Orb", 368)],
   session: { seconds: 3600, chaos: 736, perHour: 736, cost: null, tally: null, average: { chaos: 92, seconds: 450 }, items: 70, completed: 7 },
@@ -46,6 +46,11 @@ test("in a hideout: maps so far and the session's value", () => {
   const el = show({ ...view, inMap: false, mapName: null, chaos: 736, maps: 1 }, 10_000);
   expect(el.querySelector(".t")!.textContent).toBe("1 mapin 1:00:00");
   expect(el.querySelector(".v")!.textContent).toContain("2.0");
+});
+
+test("a paused session says so", () => {
+  const el = show({ ...view, inMap: false, mapName: null, ticking: false, paused: true }, 10_000, 3);
+  expect(el.querySelector(".t")!.textContent).toBe("Paused8 maps in 1:00:00");
 });
 
 test("while it is moved there is always something to drag", () => {

@@ -42,7 +42,7 @@ You also need:
    Waypoint installs it from the mod's own release (`vaalforged-tracker-v<version>`, with `vaalforged-tracker-<version>.zip`),
    which a LocalExile release needs; a LocalExile source checkout can also build it from `mods/vaalforged-tracker`.
    Without Waypoint, extract that zip into `Mods/Binaries/vaalforged-tracker/`.
-2. Download the installer, `Vaalforged.Tracker_0.8.0_x64-setup.exe`, from the
+2. Download the installer, `Vaalforged.Tracker_0.9.0_x64-setup.exe`, from the
    [newest release](https://github.com/epitqvistor/VAALFORGED-Tracker/releases/latest) and run it. It installs for your user only and needs no administrator rights.
    The installer is not signed, so Windows SmartScreen may say "Windows protected your PC". Choose "More info", then
    "Run anyway", if you got the file from a place you trust.
@@ -62,6 +62,11 @@ newer mod, its list of changes says so.
 
 A session starts by itself when you open a map, and ends when you press **End session**. After a break of 8 hours a new
 one starts, and the tracker asks whether you would rather continue the old one. Going to the hideout pauses the map's time.
+
+**Pause** on the Overview and Session pages stops the count until you press **Resume**: no time, no maps, no loot, no kills or
+gold. Use it to test something without ending your session. The mod reports kills and gold every few seconds, so a few
+around the click may land on the other side of it. A map opened more than 8 hours after the pause ends it, and the tracker asks
+as after any long break.
 
 **Reset** on the Overview page sets every statistic back to zero, after a question. The old history stays in the data folder as
 `history-before-reset-….db`.

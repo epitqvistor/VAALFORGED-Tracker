@@ -263,6 +263,8 @@ fn main() {
             commands::get_history,
             commands::start_session,
             commands::end_session,
+            commands::pause_session,
+            commands::resume_session,
             commands::answer_question,
             commands::rename_session,
             commands::delete_session,

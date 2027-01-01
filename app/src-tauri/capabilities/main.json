@@ -20,6 +20,8 @@
     "allow-get-history",
     "allow-start-session",
     "allow-end-session",
+    "allow-pause-session",
+    "allow-resume-session",
     "allow-answer-question",
     "allow-rename-session",
     "allow-delete-session",

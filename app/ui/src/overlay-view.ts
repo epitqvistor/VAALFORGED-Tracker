@@ -20,7 +20,7 @@ export interface Look {
 
 /** What is dragged around when there is nothing to show yet. */
 const SAMPLE: OverlayView = {
-  inMap: true, mapName: "Dunes", rune: null, seconds: 462, ticking: false, chaos: 190, divine: null, cost: 24, tally: { kills: [214, 61, 12, 1], gold: 1860 }, maps: 8, recent: [], items: 14,
+  inMap: true, mapName: "Dunes", rune: null, seconds: 462, ticking: false, paused: false, chaos: 190, divine: null, cost: 24, tally: { kills: [214, 61, 12, 1], gold: 1860 }, maps: 8, recent: [], items: 14,
   split: [{ category: "currency", chaos: 120 }, { category: "scarab", chaos: 70 }], valuable: [],
   session: { seconds: 3900, chaos: 1240, perHour: 1145, cost: 210, tally: { kills: [1840, 502, 97, 8], gold: 14200 }, average: { chaos: 150, seconds: 490 }, items: 96, completed: 7 },
 };
@@ -35,7 +35,9 @@ export function overlayHtml(view: OverlayView | null, now: number, late: number,
   const session = `${clock(v.session.seconds + on)}`;
   const left = v.inMap
     ? `${clock(v.seconds + on)}<small>Map ${v.maps}${expanded ? "" : `, session ${session}`}</small>`
-    : `<span class="count">${plural(v.maps, "map")}</span><small>${expanded ? "in this session" : `in ${session}`}</small>`;
+    : v.paused
+      ? `<span class="count">Paused</span><small>${plural(v.maps, "map")} in ${session}</small>`
+      : `<span class="count">${plural(v.maps, "map")}</span><small>${expanded ? "in this session" : `in ${session}`}</small>`;
   const right = `<span class="sum">${worth.text}${orb(worth.orb)}</span><small>${v.inMap ? (expanded ? (v.cost ? `cost ${money(v.cost, v.divine)}` : "in this map") : v.session.chaos === null ? "" : `session ${money(v.session.chaos, v.divine)}`) : "this session"}</small>`;
   return `<div class="ov"><span class="t">${left}</span><span class="med">${badge(v.mapName, v.rune)}</span><span class="v">${right}</span></div>
     ${tally(v, look.parts)}${look.moving ? moving(look) : look.parts.feed ? feed(v, now, look.valuableOnly) : ""}`;

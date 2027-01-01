@@ -6,6 +6,8 @@ const COMMANDS: &[&str] = &[
     "get_history",
     "start_session",
     "end_session",
+    "pause_session",
+    "resume_session",
     "answer_question",
     "rename_session",
     "delete_session",

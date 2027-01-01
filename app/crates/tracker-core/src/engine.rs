@@ -150,6 +150,14 @@ impl Engine {
         self.by_hand(|rules| rules.end_session(now))
     }
 
+    pub fn pause_session(&mut self, now: i64) -> Result<(), EngineError> {
+        self.by_hand(|rules| rules.pause_session(now))
+    }
+
+    pub fn resume_session(&mut self, now: i64) -> Result<(), EngineError> {
+        self.by_hand(|rules| rules.resume_session(now))
+    }
+
     pub fn answer(&mut self, keep_going: bool) -> Result<(), EngineError> {
         self.by_hand(|rules| rules.answer(keep_going))
     }

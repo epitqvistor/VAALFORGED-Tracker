@@ -137,6 +137,9 @@ struct Session {
     /// The last line from inside one of its maps; `None` before the first map.
     last_map: Option<i64>,
     asks_about: Option<SessionId>,
+    /// Since when nothing counts, at the player's word.
+    #[serde(default)]
+    paused: Option<i64>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -213,7 +216,15 @@ impl Rules {
         }
         self.present = true;
 
+        // A pause that nobody ended for so long is forgotten: `open_visit` asks about the session then.
+        if entered
+            && self.inside
+            && let Some(s) = &mut self.session
+        {
+            s.paused = s.paused.filter(|since| e.t - since <= LONG_BREAK);
+        }
         let tracked = self.inside
+            && !self.paused()
             && match e.kind {
                 EventKind::Enter { .. } => self.session.is_some() || (new_here && !self.manual),
                 EventKind::Pickup(_) => self.session.is_some() || !self.manual,
@@ -274,6 +285,34 @@ impl Rules {
         }
         self.judged = self.inside;
         out
+    }
+
+    /// From now on nothing counts, until the player goes on. Where the player is stays known.
+    pub fn pause_session(&mut self, t: i64) -> Vec<Change> {
+        let mut out = Vec::new();
+        if let Some(s) = self.session.as_mut().filter(|s| s.paused.is_none()) {
+            s.paused = Some(t);
+            self.close_visit(t.min(self.last + SILENCE), &mut out);
+        }
+        out
+    }
+
+    /// Ends a pause. Inside a map, that map goes on at once.
+    pub fn resume_session(&mut self, t: i64) -> Vec<Change> {
+        let mut out = Vec::new();
+        if let Some(s) = self.session.as_mut().filter(|s| s.paused.is_some()) {
+            s.paused = None;
+            // The player wants this session, so however long the pause was, nothing is asked.
+            s.last_map = s.last_map.map(|last| last.max(t));
+            if self.inside && self.present && t - self.last <= SILENCE {
+                self.open_visit(t, &mut out);
+            }
+        }
+        out
+    }
+
+    pub fn paused(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| s.paused.is_some())
     }
 
     /// The answer to "Continue that session?". Nothing when no question is open.
@@ -364,14 +403,14 @@ impl Rules {
 
     fn new_session(&mut self, t: i64, asks_about: Option<SessionId>, out: &mut Vec<Change>) {
         self.sessions += 1;
-        self.session = Some(Session { id: self.sessions, last_map: None, asks_about });
+        self.session = Some(Session { id: self.sessions, last_map: None, asks_about, paused: None });
         out.push(Change::SessionStarted { id: self.sessions, t, asks_about });
     }
 
     fn open_visit(&mut self, t: i64, out: &mut Vec<Change>) {
         match &self.session {
             None => self.new_session(t, None, out),
-            Some(Session { id, last_map: Some(last), asks_about }) if t - last > LONG_BREAK => {
+            Some(Session { id, last_map: Some(last), asks_about, .. }) if t - last > LONG_BREAK => {
                 let (id, last) = (*id, *last);
                 if asks_about.is_some() {
                     out.push(Change::QuestionClosed { id });

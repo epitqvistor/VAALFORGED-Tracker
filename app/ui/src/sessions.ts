@@ -1,13 +1,19 @@
 // What every page says about a session in the same words.
 import type { Cost, HistoryRow, MapView, PricesView, SessionView } from "./api";
 import { change, clock, money, plural, when } from "./format";
-import { splitOf, type Stat, tip } from "./kit";
+import { button, splitOf, type Stat, tip } from "./kit";
 import { COST, gain, PROFIT, profitOf } from "./profit";
 
 export const title = (s: { name: string | null; started: number }) => s.name ?? when(s.started);
 
 export const startedText = (t: number, now?: number) =>
   `Started ${when(t, now).replace("Today,", "at").replace("Yesterday", "yesterday")}`;
+
+/** Stops or goes on with the running session. */
+export const pauseButton = (s: SessionView) =>
+  s.paused
+    ? button("resume", "Resume", "forged")
+    : button("pause", "Pause", "", tip("Nothing counts until you resume: no time, no maps, no loot"));
 
 /** A clock that goes on by itself while the map is open: it carries the moment it began, and `main.ts` moves it. */
 export const ticking = (seconds: number, live: boolean) =>
