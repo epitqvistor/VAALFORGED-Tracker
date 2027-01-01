@@ -77,6 +77,8 @@ export interface SessionView {
   name: string | null;
   started: number;
   running: boolean;
+  /** Running, but nothing counts until the player goes on. */
+  paused: boolean;
   chaos: number | null;
   divine: number | null;
   seconds: number;
@@ -117,6 +119,7 @@ export interface OverlayView {
   rune: string | null;
   seconds: number;
   ticking: boolean;
+  paused: boolean;
   chaos: number | null;
   divine: number | null;
   /** Of the open map, else of the session. */

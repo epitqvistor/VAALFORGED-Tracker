@@ -8,7 +8,7 @@ import {
 import { killed } from "../kills-view";
 import type { App, Page } from "../page";
 import { costList, gain, kindOfMap, profitOf, spentOn, UNKNOWN } from "../profit";
-import { done, numbersOf, perMap, startedText, stats, ticking } from "../sessions";
+import { done, numbersOf, pauseButton, perMap, startedText, stats, ticking } from "../sessions";
 
 type Row = Drop & { map: string; n: number; priced?: number };
 
@@ -215,9 +215,9 @@ export function sessionPage(app: App): Page {
       if (s.id !== id) [id, detail.chosen, asking] = [s.id, null, false];
       const tools = asking
         ? `<span class="ask">End and save this session?</span>${button("end", "End session", "forged")}${button("keep", "Keep going")}`
-        : button("ask-end", "End session");
-      const heading = head(esc(s.name ?? "Current session"), startedText(s.started), tools);
-      if (!s.maps.length) return `${heading}${empty("Waiting for a map", "Enter a map and its loot shows up here.")}`;
+        : pauseButton(s) + button("ask-end", "End session");
+      const heading = head(esc(s.name ?? "Current session"), `${s.paused ? "Paused, nothing counts. " : ""}${startedText(s.started)}`, tools);
+      if (!s.maps.length) return `${heading}${s.paused ? empty("Paused", "Resume the session and the next map counts again.") : empty("Waiting for a map", "Enter a map and its loot shows up here.")}`;
       return heading + detail.html(s);
     },
     act(what, b) {

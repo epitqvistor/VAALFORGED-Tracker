@@ -4,7 +4,7 @@ use crate::engine::EngineError;
 use crate::events::{Opened, Rarity, Tally};
 use crate::gamedata::{Category, GameData};
 use crate::prices::{Priced, Prices, What};
-use crate::rules::{RunId, SILENCE, SessionId};
+use crate::rules::{Rules, RunId, SILENCE, SessionId};
 use crate::store::{CostRow, PickupRow, RunRow, SessionRow, Store};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -21,6 +21,8 @@ pub struct SessionView {
     pub name: Option<String>,
     pub started: i64,
     pub running: bool,
+    /// Running, but nothing counts until the player goes on.
+    pub paused: bool,
     /// `None`: there is loot, and none of it has a price. The same in the other views.
     pub chaos: Option<f64>,
     /// A Divine Orb in Chaos Orbs.
@@ -188,6 +190,7 @@ pub struct OverlayView {
     pub rune: Option<String>,
     pub seconds: i64,
     pub ticking: bool,
+    pub paused: bool,
     pub chaos: Option<f64>,
     pub divine: Option<f64>,
     /// Of the open map, else of the session.
@@ -440,6 +443,7 @@ pub fn overlay_of(s: &SessionView, telling: f64) -> OverlayView {
         rune: map.and_then(|m| m.rune.clone()),
         seconds: map.map_or(s.seconds, |m| m.seconds),
         ticking: map.is_some(),
+        paused: s.paused,
         chaos: map.map_or(s.chaos, |m| m.chaos),
         divine: s.divine,
         cost: map.map_or(s.cost, |m| m.cost),
@@ -713,6 +717,7 @@ fn view(store: &Store, data: &GameData, row: SessionRow, now: i64, divine_now: O
         name: row.name,
         started: row.started,
         running: row.ended.is_none(),
+        paused: row.ended.is_none() && store.state::<Rules>("rules")?.paused(),
         chaos,
         divine: divine.map(|(_, rate)| rate).or(divine_now),
         seconds,

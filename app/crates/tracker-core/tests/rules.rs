@@ -357,3 +357,63 @@ fn kills_count_for_the_map_the_player_is_in() {
     let tallied = |n| Tallied { run: 1, tally: Tally { kills: [n, 0, 0, 1], gold: 100 } };
     assert_eq!(c.into_iter().filter(|c| matches!(c, Tallied { .. })).collect::<Vec<_>>(), [tallied(5), tallied(2)]);
 }
+
+#[test]
+fn nothing_counts_while_paused_and_the_same_map_goes_on_after() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7; 20 pickup Orb");
+    assert_eq!(r.pause_session(30_000), [close(1, 30)]);
+    assert!(r.paused());
+    assert_eq!(r.pause_session(31_000), []);
+    assert_eq!(
+        play(&mut r, "40 pickup Gem; 41 tally 5; 42 completed; 50 leave; 50 enter Hideout 1; 60 leave; 60 enter Dunes 7"),
+        []
+    );
+    assert_eq!(r.resume_session(70_000), [open(1, "Dunes", 7, 70)]);
+    assert!(!r.paused());
+    assert_eq!(r.resume_session(71_000), []);
+    assert_eq!(play(&mut r, "80 pickup Gem"), [got(1, "Gem", 80)]);
+}
+
+#[test]
+fn a_map_run_only_while_paused_is_not_in_the_session() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7; 100 leave; 100 enter Hideout 1");
+    assert_eq!(r.pause_session(110_000), []);
+    assert_eq!(play(&mut r, "120 enter Strand 9; 130 pickup Orb; 200 leave; 200 enter Hideout 1"), []);
+    assert_eq!(r.resume_session(210_000), [], "in the hideout there is nothing to go on with");
+    assert_eq!(play(&mut r, "220 enter Dunes 8"), [run(2, 1, "Dunes", 8, 220), open(2, "Dunes", 8, 220)]);
+}
+
+#[test]
+fn a_paused_session_can_end_and_the_next_is_not_paused() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7");
+    r.pause_session(30_000);
+    assert_eq!(r.end_session(40_000), [SessionEnded { id: 1, t: 40_000 }]);
+    assert!(!r.paused());
+    assert_eq!(play(&mut r, "50 leave; 50 enter Hideout 1; 59 leave; 60 enter Strand 9")[0], session(2, 60));
+    assert_eq!(Rules::default().pause_session(1), []);
+}
+
+#[test]
+fn a_pause_forgotten_for_over_8_hours_is_over_and_the_next_map_asks() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7; 100 leave; 100 enter Hideout 1");
+    r.pause_session(110_000);
+    assert_eq!(
+        play(&mut r, "28959 leave @Hideout:1; 28960 enter Strand 9")[..2],
+        [SessionEnded { id: 1, t: 100_000 }, SessionStarted { id: 2, t: 28_960_000, asks_about: Some(1) }]
+    );
+    assert!(!r.paused());
+}
+
+#[test]
+fn resuming_by_hand_after_a_long_pause_does_not_ask() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7; 100 leave; 100 enter Hideout 1");
+    r.pause_session(110_000);
+    r.resume_session(9 * HOUR * 1000);
+    let c = play(&mut r, "32500 leave @Hideout:1; 32501 enter Strand 9");
+    assert_eq!(c, [run(2, 1, "Strand", 9, 32501), open(2, "Strand", 9, 32501)]);
+}

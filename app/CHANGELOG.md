@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- A session can be paused: **Pause** on the Overview and Session pages, **Resume** to go on. While it is paused nothing counts:
+  no time, no maps, no loot, no kills or gold. Made for testing something in between without ending the session. The overlay
+  says "Paused", and a pause outlives a restart of the tracker.
+
 ## 0.8.0
 
 - No price mod is needed any more. The tracker works out the prices itself, once an hour, from what GGG publishes about

@@ -173,6 +173,8 @@ const actions: Record<string, (button: HTMLElement) => unknown> = {
   open: (b) => app.open(Number(b.dataset.k)),
   start: () => invoke("start_session"),
   end: () => invoke("end_session"),
+  pause: () => invoke("pause_session"),
+  resume: () => invoke("resume_session"),
   continue: () => invoke("answer_question", { keepGoing: true }),
   separate: () => invoke("answer_question", { keepGoing: false }),
   folder: pickFolder,

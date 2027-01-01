@@ -604,3 +604,27 @@ fn hidden_reads_what_settings_wrote() {
     assert!(h.hides(Category::Card, "x", "y") && h.hides(Category::Rare, "b", "n") && !h.hides(Category::Rare, "b", "m"));
     assert_eq!(serde_json::from_str::<Hidden>("{}").unwrap(), Hidden::default());
 }
+
+#[test]
+fn a_paused_session_says_so_stands_still_and_stays_paused_after_a_restart() {
+    let desk = Desk::new();
+    let mut p = Player(&desk, "", 0);
+    p.enter(0, "MapWorldsDunes", 1);
+    p.pick(10, &format!("{C}CurrencyRerollRare"), 2, "normal");
+    let mut e = desk.engine();
+    e.pause_session(at(30)).unwrap();
+    p.pick(40, &format!("{C}CurrencyRerollRare"), 5, "normal");
+    drop(e);
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    let see = |e: &crate::engine::Engine| {
+        let s = session(e.store(), e.data(), 1, at(60), DIV).unwrap().unwrap();
+        let o = overlay_of(&s, 20.0);
+        ((s.paused, s.seconds, s.maps[0].drops.len()), (o.paused, o.ticking))
+    };
+    assert_eq!(see(&e), ((true, 30, 1), (true, false)));
+    e.resume_session(at(50)).unwrap();
+    assert_eq!(see(&e), ((false, 40, 1), (false, true)));
+    e.end_session(at(60)).unwrap();
+    assert!(!session(e.store(), e.data(), 1, at(60), DIV).unwrap().unwrap().paused);
+}

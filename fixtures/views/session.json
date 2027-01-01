@@ -314,6 +314,7 @@
     }
   ],
   "name": null,
+  "paused": false,
   "perHour": null,
   "running": true,
   "seconds": 584,

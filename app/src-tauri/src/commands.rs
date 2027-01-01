@@ -106,6 +106,21 @@ pub fn end_session(app: AppHandle, shared: State<Shared>) -> Answer<()> {
     Ok(())
 }
 
+/// Nothing counts until `resume_session`.
+#[tauri::command(async)]
+pub fn pause_session(app: AppHandle, shared: State<Shared>) -> Answer<()> {
+    shared.desk().act(|e| e.pause_session(crate::now()))?;
+    crate::publish(&app);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn resume_session(app: AppHandle, shared: State<Shared>) -> Answer<()> {
+    shared.desk().act(|e| e.resume_session(crate::now()))?;
+    crate::publish(&app);
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn answer_question(app: AppHandle, shared: State<Shared>, keep_going: bool) -> Answer<()> {
     shared.desk().act(|e| e.answer(keep_going))?;

@@ -153,6 +153,20 @@ test("ending a session is asked about first, unless it is empty", async () => {
   expect(empty.calls).toEqual([["end_session", undefined]]);
 });
 
+test("a session is paused and goes on from both pages, and says that it is paused", async () => {
+  for (const make of [overviewPage, sessionPage]) {
+    const on = fakeApp(answers, { session: { ...view, running: true } });
+    await open(make(on.app));
+    expect(document.body.textContent).not.toContain("Paused");
+    expect(document.querySelector('[data-do="pause"]')).not.toBeNull();
+    const off = fakeApp(answers, { session: { ...view, running: true, paused: true } });
+    await open(make(off.app));
+    expect(document.body.textContent).toContain("Paused");
+    expect(document.querySelector('[data-do="pause"]')).toBeNull();
+    expect(document.querySelector('[data-do="resume"]')).not.toBeNull();
+  }
+});
+
 test("runs of one map are put together, the unpriced not as 0", () => {
   const run = (id: number, name: string, seconds: number, chaos: number | null) => ({ ...allRuns[0]!, id, name, seconds, chaos, completed: true });
   const [dunes, mesa] = kinds([run(1, "Dunes", 400, 10), run(2, "Mesa", 100, null), run(3, "Dunes", 500, 20)]);

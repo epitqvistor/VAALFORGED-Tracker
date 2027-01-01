@@ -4,7 +4,7 @@ import { icon } from "../dom";
 import { clock, esc, money, plural, time } from "../format";
 import { amount, button, empty, itemName, part, splitOf, strip, value } from "../kit";
 import type { App, Page } from "../page";
-import { carried, numbersOf, rowOf, startedText, stats, title, trend } from "../sessions";
+import { carried, numbersOf, pauseButton, rowOf, startedText, stats, title, trend } from "../sessions";
 import { categoryShares, mapColumns } from "./session";
 
 export function overviewPage(app: App): Page {
@@ -31,6 +31,7 @@ export function overviewPage(app: App): Page {
         );
       }
       if (!s.maps.length) {
+        if (s.paused) return empty("Paused", "Nothing counts until you resume the session.", pauseButton(s));
         const before = saved[0];
         const last = before && before.chaos !== null ? ` Your last session made ${money(before.chaos, before.divine)} in ${plural(before.maps, "map")}.` : "";
         return empty("Waiting for a map", `${startedText(s.started)}. Enter a map and its loot shows up here.${last}`, before ? button("open", "See the last one", "", ` data-k="${before.id}"`) : "");
@@ -62,14 +63,14 @@ function hero(s: SessionView, asking: boolean): string {
   const live = s.maps.find((m) => m.live);
   const state = !s.running
     ? `<p class="state">Last session, ${esc(s.name ?? title(s).toLowerCase())}</p>`
-    : `<p class="state on"><i></i>${live ? `In ${esc(live.name)}` : s.maps.length ? "Between maps" : "Waiting for a map"}<span>${startedText(s.started).toLowerCase()}</span></p>`;
+    : `<p class="state${s.paused ? "" : " on"}"><i></i>${s.paused ? "Paused, nothing counts" : live ? `In ${esc(live.name)}` : s.maps.length ? "Between maps" : "Waiting for a map"}<span>${startedText(s.started).toLowerCase()}</span></p>`;
   const best = s.best?.chaos
     ? `<div class="best-drop" data-k="best"><div class="halo">${icon(s.best)}</div><p><span>Best drop</span><b>${esc(s.best.name)}</b><i>${money(s.best.chaos / s.best.count, s.divine)}</i></p></div>`
     : "";
   const reset = button("reset", "Reset");
   const actions = asking
     ? `<span class="ask">Reset all statistics? Every session, map and drop goes back to zero.</span>${button("reset-now", "Reset all", "forged")}${button("keep", "Keep")}`
-    : s.running ? button("session", "Open session", "forged") + reset : `${button("start", "Start session", "forged")}${button("open", "Look through it", "", ` data-k="${s.id}"`)}${reset}`;
+    : s.running ? (s.paused ? pauseButton(s) + button("session", "Open session") : button("session", "Open session", "forged") + pauseButton(s)) + reset : `${button("start", "Start session", "forged")}${button("open", "Look through it", "", ` data-k="${s.id}"`)}${reset}`;
   return `<header class="hero" data-k="hero"><div>${state}<h1 class="sum">${amount(s.chaos, s.divine)}</h1><div class="row">${actions}</div></div>${best}</header>`;
 }
 

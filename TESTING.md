@@ -45,3 +45,5 @@ Not tried on the development machine either:
 35. [ ] Update from 0.3: the old sessions are all there without kills, and `history-v3.db` lies beside `history.db`.
 36. [ ] When a version after 0.6.0 is out: the message shows at the start, "Update now" installs it, and the tracker starts again
     with the same sessions and settings. "Later" leaves everything as it is.
+37. [ ] Press Pause inside a map, pick something up and kill a few monsters, then Resume: none of it is in the session, the map's
+    time stood still, and the overlay said "Paused" meanwhile.
