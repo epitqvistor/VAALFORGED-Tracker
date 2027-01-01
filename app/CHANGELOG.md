@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- A map can be taken out of a session, with its time, loot and cost: choose it on the Session page, or in a saved session in
+  History, and press **Remove map**. Made for the map you ran while you forgot to pause. If you are still in that map, or go
+  back to it, the rest of it does not count either.
+
 ## 0.9.0
 
 - A session can be paused: **Pause** on the Overview and Session pages, **Resume** to go on. While it is paused nothing counts:

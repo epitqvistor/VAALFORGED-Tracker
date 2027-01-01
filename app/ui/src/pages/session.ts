@@ -24,8 +24,11 @@ export class SessionDetail {
   private single = false;
   private sort: Sort = { key: "total", down: true };
   private limit = PAGE;
+  /** The chosen map is about to be removed. */
+  private removing = false;
 
-  constructor(private app: App) {}
+  /** `reread` gets the session again after a change; the running one comes by itself. */
+  constructor(private app: App, private reread?: () => Promise<unknown>) {}
 
   html(s: SessionView): string {
     const m = s.maps.find((x) => x.id === this.chosen) ?? null;
@@ -54,7 +57,13 @@ export class SessionDetail {
     const tally = (m ?? s).tally;
     const [normal, magic, rare, boss] = tally?.kills ?? [];
     const counted = tally ? `. <b${tip(`Normal ${count(normal!)}\nMagic ${count(magic!)}\nRare ${count(rare!)}\nBoss ${count(boss!)}`)}>${plural(killed(tally), "monster")}</b> killed, <b>${count(tally.gold)}</b> gold` : "";
-    return `<header class="dethead">${m ? painting(m.name) : ""}<div><h2>${m ? esc(m.name) : "All maps"}</h2><p>${line}${counted}</p></div>${tabs("view", this.view, [["loot", "Loot"], ["cost", m ? "Map and cost" : "Cost"], ["charts", "Charts"]], "What to show")}</header>`;
+    // A saved session without maps would be nothing: that one is deleted as a whole.
+    const removable = m && (s.running || s.maps.length > 1);
+    if (removable && this.removing) {
+      return `<header class="dethead">${painting(m.name)}<div><h2>${esc(m.name)}</h2><p class="ask">Remove this map and its loot? ${m.live ? "The rest of it will not count either. " : ""}This cannot be undone.</p></div><div class="row">${button("remove-now", "Remove map", "forged")}${button("remove-keep", "Keep")}</div></header>`;
+    }
+    const remove = removable ? button("remove", "Remove map", "quiet", tip("Take this map out of the session, with its time, loot and cost")) : "";
+    return `<header class="dethead">${m ? painting(m.name) : ""}<div><h2>${m ? esc(m.name) : "All maps"}</h2><p>${line}${counted}</p></div>${tabs("view", this.view, [["loot", "Loot"], ["cost", m ? "Map and cost" : "Cost"], ["charts", "Charts"]], "What to show")}${remove}</header>`;
   }
 
   private loot(s: SessionView, maps: readonly MapView[]): string {
@@ -114,11 +123,26 @@ export class SessionDetail {
       ${part("Most valuable", `<ol class="best">${best.map((d) => `<li>${itemName(d)}<small>${d.count > 1 ? `× ${d.count}` : ""}</small>${value(d.chaos, s.divine, d.worth)}</li>`).join("")}</ol>`)}</div></div>`;
   }
 
-  act(what: string, b: HTMLElement): boolean {
+  async act(what: string, b: HTMLElement): Promise<boolean> {
     // A column of the chart names its map by its key, a row of the list by its id.
     const id = b.dataset.id ?? b.dataset.k ?? "";
     switch (what) {
+      case "remove":
+      case "remove-keep":
+        this.removing = what === "remove";
+        this.app.redraw();
+        document.querySelector<HTMLElement>(`[data-do="${this.removing ? "remove-keep" : "remove"}"]`)?.focus();
+        return true;
+      case "remove-now": {
+        const map = this.chosen;
+        this.removing = false;
+        await this.app.call("remove_map", { id: map });
+        this.chosen = null;
+        await this.reread?.();
+        break;
+      }
       case "map":
+        this.removing = false;
         this.chosen = id ? Number(id) : null;
         this.limit = PAGE;
         break;
@@ -138,6 +162,14 @@ export class SessionDetail {
       default:
         return false;
     }
+    this.app.redraw();
+    return true;
+  }
+
+  /** Steps back out of removing a map; `false` when there was nothing to leave. */
+  escape(): boolean {
+    if (!this.removing) return false;
+    this.removing = false;
     this.app.redraw();
     return true;
   }
@@ -232,7 +264,7 @@ export function sessionPage(app: App): Page {
     },
     input: (c) => detail.input(c),
     escape() {
-      if (!asking) return false;
+      if (!asking) return detail.escape();
       asking = false;
       app.redraw();
       return true;

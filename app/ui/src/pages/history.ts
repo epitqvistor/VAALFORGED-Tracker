@@ -146,7 +146,7 @@ export class Saved {
     private view: SessionView,
     private gone: () => unknown,
   ) {
-    this.detail = new SessionDetail(app);
+    this.detail = new SessionDetail(app, async () => (this.view = await app.call<SessionView>("get_session", { id: this.id })));
   }
 
   get id(): number {
@@ -207,7 +207,7 @@ export class Saved {
 
   /** Steps back out of renaming or deleting; `false` when there was nothing to leave. */
   escape(): boolean {
-    if (this.mode === "look") return false;
+    if (this.mode === "look") return this.detail.escape();
     this.mode = "look";
     this.app.redraw();
     return true;

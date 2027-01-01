@@ -143,6 +143,14 @@ pub fn delete_session(app: AppHandle, shared: State<Shared>, id: i64) -> Answer<
     Ok(())
 }
 
+/// Takes one map out of its session.
+#[tauri::command(async)]
+pub fn remove_map(app: AppHandle, shared: State<Shared>, id: i64) -> Answer<()> {
+    shared.desk().act(|e| e.remove_map(id))?;
+    crate::publish(&app);
+    Ok(())
+}
+
 #[tauri::command(async)]
 pub fn reset_statistics(app: AppHandle, shared: State<Shared>) -> Answer<()> {
     shared.desk().act(|e| e.reset(crate::now()))?;

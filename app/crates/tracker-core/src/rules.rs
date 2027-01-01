@@ -69,6 +69,10 @@ pub enum Change {
     RunCompleted {
         run: RunId,
     },
+    /// The player does not want it in the session.
+    RunRemoved {
+        run: RunId,
+    },
     Looted {
         run: RunId,
         t: i64,
@@ -129,6 +133,9 @@ struct Map {
     /// `None` for a map that another player opened.
     #[serde(default)]
     portal: Option<Portal>,
+    /// The player took it out of the session: it counts only in one they start by hand.
+    #[serde(default)]
+    removed: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -225,6 +232,7 @@ impl Rules {
         }
         let tracked = self.inside
             && !self.paused()
+            && !self.removed()
             && match e.kind {
                 EventKind::Enter { .. } => self.session.is_some() || (new_here && !self.manual),
                 EventKind::Pickup(_) => self.session.is_some() || !self.manual,
@@ -261,6 +269,9 @@ impl Rules {
         let mut out = Vec::new();
         if self.session.is_none() {
             self.new_session(t, None, &mut out);
+            if let Some(m) = &mut self.map {
+                m.removed = false;
+            }
             if self.inside && self.present && t - self.last <= SILENCE {
                 self.open_visit(t, &mut out);
             }
@@ -304,11 +315,28 @@ impl Rules {
             s.paused = None;
             // The player wants this session, so however long the pause was, nothing is asked.
             s.last_map = s.last_map.map(|last| last.max(t));
-            if self.inside && self.present && t - self.last <= SILENCE {
+            if self.inside && self.present && !self.removed() && t - self.last <= SILENCE {
                 self.open_visit(t, &mut out);
             }
         }
         out
+    }
+
+    /// Takes a map out of its session. The one the player opened last does not count any more, also when they go back to it.
+    /// `only`: the running session has no other map.
+    pub fn remove_run(&mut self, run: RunId, only: bool) -> Vec<Change> {
+        self.visit.take_if(|v| v.run == run);
+        if let Some(m) = self.map.as_mut().filter(|m| m.run == Some(run)) {
+            (m.run, m.removed) = (None, true);
+        }
+        if let Some(s) = self.session.as_mut().filter(|_| only) {
+            s.last_map = None;
+        }
+        vec![Change::RunRemoved { run }]
+    }
+
+    fn removed(&self) -> bool {
+        self.map.as_ref().is_some_and(|m| m.removed)
     }
 
     pub fn paused(&self) -> bool {
@@ -322,6 +350,8 @@ impl Rules {
         if !keep_going {
             return vec![Change::QuestionClosed { id: s.id }];
         }
+        // The older one has maps, also when those of this one were all removed.
+        s.last_map.get_or_insert(self.last);
         let from = std::mem::replace(&mut s.id, older);
         vec![Change::SessionsJoined { from, into: older }]
     }
@@ -393,7 +423,7 @@ impl Rules {
             }
             map if kind == AreaKind::Map => {
                 let portal = self.portal.take_if(|p| p.area == place.area);
-                *map = Some(Map { places: vec![place.clone()], run: None, portal });
+                *map = Some(Map { places: vec![place.clone()], run: None, portal, removed: false });
                 true
             }
             _ => false,

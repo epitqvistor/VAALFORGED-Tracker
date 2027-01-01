@@ -341,7 +341,7 @@ ol, ul { padding: 0; list-style: none; }
 .det { display: flex; flex-direction: column; gap: .7rem; min-width: 0; }
 .det > .scroll { flex: 1; min-height: 0; }
 .dethead { display: flex; gap: 1rem; align-items: center; justify-content: space-between; }
-.dethead > div:not(.tabs) { flex: 1; min-width: 0; }
+.dethead > div:not(.tabs, .row) { flex: 1; min-width: 0; }
 .dethead h2 { overflow: hidden; font-size: 1.55rem; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 .dethead p { color: var(--mu); }
 .dethead p b:not(.worth) { color: var(--tx); }

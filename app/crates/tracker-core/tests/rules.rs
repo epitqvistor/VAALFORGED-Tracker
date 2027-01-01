@@ -417,3 +417,58 @@ fn resuming_by_hand_after_a_long_pause_does_not_ask() {
     let c = play(&mut r, "32500 leave @Hideout:1; 32501 enter Strand 9");
     assert_eq!(c, [run(2, 1, "Strand", 9, 32501), open(2, "Strand", 9, 32501)]);
 }
+
+#[test]
+fn a_removed_map_no_longer_counts_and_the_next_one_does() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7; 50 leave; 50 enter Hideout 1; 60 leave; 60 enter Strand 9; 70 pickup Orb");
+    assert_eq!(r.remove_run(2, false), [RunRemoved { run: 2 }]);
+    let rest = "80 pickup Gem @Strand:9; 81 tally 5; 82 completed; 83 enter Arena 3; 84 pickup Gem; 90 leave; 90 enter Hideout 1; 95 leave; 95 enter Strand 9; 96 pickup Gem; 100 leave; 100 enter Hideout 1";
+    assert_eq!(play(&mut r, rest), [], "neither the rest of it, nor its arena, nor coming back");
+    assert_eq!(play(&mut r, "110 leave @Hideout:1; 110 enter Dunes 8"), [run(3, 1, "Dunes", 8, 110), open(3, "Dunes", 8, 110)]);
+}
+
+#[test]
+fn removing_an_earlier_map_leaves_the_open_one_alone() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7; 50 leave; 50 enter Hideout 1; 60 leave; 60 enter Strand 9");
+    assert_eq!(r.remove_run(1, false), [RunRemoved { run: 1 }]);
+    assert_eq!(play(&mut r, "70 pickup Orb @Strand:9; 80 leave"), [got(2, "Orb", 70), close(2, 80)]);
+}
+
+#[test]
+fn a_session_whose_maps_were_all_removed_goes_on_and_is_not_kept_empty() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7");
+    r.remove_run(1, true);
+    assert_eq!(r.running(), Some(1));
+    assert_eq!(play(&mut r, "20 pickup Orb"), []);
+    assert_eq!(r.end_session(30_000), [SessionDropped { id: 1 }]);
+    assert_eq!(
+        play(&mut r, "40 pickup Orb; 50 leave; 50 enter Hideout 1; 60 leave; 60 enter Dunes 7"),
+        [],
+        "it starts no session"
+    );
+    assert_eq!(play(&mut r, "70 leave; 70 enter Hideout 1; 80 leave; 80 enter Strand 9")[0], session(2, 80));
+}
+
+#[test]
+fn a_removed_map_stays_out_after_a_pause_and_counts_again_in_a_session_started_by_hand() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7; 10 pickup Orb");
+    r.pause_session(20_000);
+    r.remove_run(1, true);
+    assert_eq!(r.resume_session(30_000), []);
+    r.end_session(40_000);
+    assert_eq!(r.start_session(50_000), [session(2, 50), run(2, 2, "Dunes", 7, 50), open(2, "Dunes", 7, 50)]);
+}
+
+#[test]
+fn an_older_session_continued_from_an_emptied_one_is_kept() {
+    let mut r = Rules::default();
+    play(&mut r, "0 enter Dunes 7; 100 leave; 100 enter Hideout 1; 30000 leave; 30000 enter Strand 9");
+    assert_eq!(r.asks_about(), Some(1));
+    r.remove_run(2, true);
+    assert_eq!(r.answer(true), [SessionsJoined { from: 2, into: 1 }]);
+    assert_eq!(r.end_session(30_010_000), [SessionEnded { id: 1, t: 30_010_000 }]);
+}

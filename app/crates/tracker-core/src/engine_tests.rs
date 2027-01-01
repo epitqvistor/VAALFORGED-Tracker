@@ -506,3 +506,53 @@ fn todays_prices_are_of_the_league_last_played_in() {
     e.choose_prices(Whose::Current);
     assert_eq!(e.prices().source().unwrap().0, "Allflame");
 }
+
+#[test]
+fn a_map_is_removed_with_all_that_is_in_it() {
+    let desk = played_live();
+    let mut e = desk.engine();
+    let of = |table: &str, run: i64| desk.rows(&format!("select id from {table} where run = {run}")).len();
+    let (loot, all) = (of("pickups", 1), desk.count("pickups"));
+    assert!(loot > 0);
+    e.remove_map(1).unwrap();
+    assert_eq!(desk.count("runs"), 5);
+    assert_eq!(["visits", "pickups", "costs"].map(|t| of(t, 1)), [0; 3]);
+    assert_eq!(desk.count("pickups"), all - loot as i64, "nothing of the other maps");
+    e.remove_map(1).unwrap();
+    assert_eq!(desk.count("runs"), 5, "a second click does nothing");
+}
+
+#[test]
+fn a_map_is_removed_from_a_saved_session_but_never_its_only_one() {
+    let desk = played_live();
+    let mut e = desk.engine();
+    e.end_session(END).unwrap();
+    for run in 1..6 {
+        e.remove_map(run).unwrap();
+    }
+    assert!(matches!(e.remove_map(6), Err(EngineError::OnlyMap)));
+    assert_eq!(["sessions", "runs"].map(|t| desk.count(t)), [1, 1]);
+}
+
+#[test]
+fn the_open_map_is_removed_and_stays_out_after_a_restart() {
+    let desk = Desk::new();
+    let line = |s: i64, what: &str, area: &str, seed: u32| {
+        let t = START + s * 1000;
+        desk.write(DAY1, &format!("{{\"v\":1,\"e\":\"{what}\",\"t\":{t},\"character\":\"Ash\",\"league\":\"Standard\",\"area\":\"{area}\",\"seed\":{seed}}}\n"));
+    };
+    line(0, "enter", "MapWorldsDunes", 200);
+    let mut e = desk.engine();
+    e.poll().unwrap();
+    e.remove_map(1).unwrap();
+    drop(e);
+    let mut e = desk.engine();
+    line(10, "alive", "MapWorldsDunes", 200);
+    e.poll().unwrap();
+    assert_eq!(["sessions", "runs", "visits"].map(|t| desk.count(t)), [1, 0, 0], "the session goes on without it");
+    line(20, "enter", "MapWorldsDunes", 201);
+    e.poll().unwrap();
+    assert_eq!(desk.count("runs"), 0, "entered from inside, it is part of the removed one");
+    e.end_session(START + 30_000).unwrap();
+    assert_eq!(desk.count("sessions"), 0, "nothing is left in it");
+}
